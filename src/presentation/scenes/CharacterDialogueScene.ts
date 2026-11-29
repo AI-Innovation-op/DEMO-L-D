@@ -485,10 +485,18 @@ export class CharacterDialogueScene extends Phaser.Scene {
     this.add.rectangle(66, 274, 72, 72, 0x090512, 0.95).setStrokeStyle(1.5, 0xc9a24b).setDepth(3);
     this.add.rectangle(574, 274, 72, 72, 0x090512, 0.95).setStrokeStyle(1.5, 0xc9a24b).setDepth(3);
 
+    // Pre-seed both portrait boxes with the first left & right speakers so neither frame ever starts blank
+    const firstLeftKey =
+      this.dialogueBeats.find(b => b.portraitSide === 'left')?.portraitKey ||
+      (this.player?.id === 'khaterine' ? 'portrait_khaterine' : 'portrait_thomas');
+    const firstRightKey =
+      this.dialogueBeats.find(b => b.portraitSide === 'right')?.portraitKey ||
+      (this.player?.id === 'khaterine' ? 'portrait_thomas' : 'portrait_khaterine');
+
     // Left Portrait Box
-    this.leftPortrait = this.add.image(66, 274, 'portrait_thomas').setDisplaySize(66, 66).setDepth(4);
+    this.leftPortrait = this.add.image(66, 274, firstLeftKey).setDisplaySize(66, 66).setDepth(4).setAlpha(0.42);
     // Right Portrait Box
-    this.rightPortrait = this.add.image(574, 274, 'portrait_khaterine').setDisplaySize(66, 66).setDepth(4).setVisible(false);
+    this.rightPortrait = this.add.image(574, 274, firstRightKey).setDisplaySize(66, 66).setDepth(4).setAlpha(0.42);
 
     // Speaker Name Banner
     this.speakerNameText = this.add.text(114, 218, 'THOMAS', {
@@ -552,14 +560,21 @@ export class CharacterDialogueScene extends Phaser.Scene {
 
     this.speakerNameText.setText(beat.speaker.toUpperCase());
 
-    // Configure portraits
+    // Configure portraits (keep counterpart visible at soft dim alpha)
     if (beat.portraitSide === 'left') {
-      this.leftPortrait.setTexture(beat.portraitKey).setDisplaySize(68, 68).setVisible(true).setAlpha(1.0);
-      this.rightPortrait.setAlpha(0.35);
+      if (this.textures.exists(beat.portraitKey)) {
+        this.leftPortrait.setTexture(beat.portraitKey);
+      }
+      this.leftPortrait.setDisplaySize(66, 66).setVisible(true).setAlpha(1.0);
+      this.rightPortrait.setDisplaySize(66, 66).setVisible(true).setAlpha(0.42);
     } else {
-      this.rightPortrait.setTexture(beat.portraitKey).setDisplaySize(68, 68).setVisible(true).setAlpha(1.0);
-      this.leftPortrait.setAlpha(0.35);
+      if (this.textures.exists(beat.portraitKey)) {
+        this.rightPortrait.setTexture(beat.portraitKey);
+      }
+      this.rightPortrait.setDisplaySize(66, 66).setVisible(true).setAlpha(1.0);
+      this.leftPortrait.setDisplaySize(66, 66).setVisible(true).setAlpha(0.42);
     }
+    this.dialogueBodyText.setAlpha(1.0).setColor('#f7f0ff');
 
     // Typewriter effect
     this.fullText = beat.text;

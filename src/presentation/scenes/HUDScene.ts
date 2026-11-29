@@ -66,9 +66,9 @@ export class HUDScene extends Phaser.Scene {
     configureHDSceneCamera(this);
 
     // ---------------------------------------------------------
-    // 1. TOP-LEFT ORNATE GOTHIC HERO & OBJECTIVE PANEL (x: 8..244, y: 6..108)
+    // 1. TOP-LEFT ORNATE GOTHIC HERO & OBJECTIVE PANEL (x: 8..260, y: 6..108)
     // ---------------------------------------------------------
-    drawGothicOrnamentFrame(this, 8, 6, 236, 102, 42, {
+    drawGothicOrnamentFrame(this, 8, 6, 252, 102, 42, {
       bgColor: 0x0b0714,
       bgAlpha: 0.93,
       outerStroke: 0xd4af37,
@@ -169,11 +169,11 @@ export class HUDScene extends Phaser.Scene {
     }).setDepth(45);
 
     if (this.textures.exists('icon_maiden_balm')) {
-      this.balmIconImg = this.add.image(198, 63.5, 'icon_maiden_balm')
+      this.balmIconImg = this.add.image(214, 63.5, 'icon_maiden_balm')
         .setDisplaySize(11, 11)
         .setDepth(46);
     }
-    this.balmBadgeText = this.add.text(238, 58, '[H]×3', {
+    this.balmBadgeText = this.add.text(254, 58, '[H]×3', {
       fontFamily: 'monospace',
       fontSize: '8px',
       color: '#7ef5a6',
@@ -181,7 +181,7 @@ export class HUDScene extends Phaser.Scene {
     }).setOrigin(1, 0).setDepth(46);
 
     // Thin divider
-    this.add.rectangle(14, 72, 224, 1, 0x523770, 0.85).setOrigin(0, 0.5).setDepth(44);
+    this.add.rectangle(14, 72, 240, 1, 0x523770, 0.85).setOrigin(0, 0.5).setDepth(44);
 
     // Act Title + Progress Bar + Objective
     if (this.textures.exists('icon_oakhaven_cross')) {
@@ -196,7 +196,7 @@ export class HUDScene extends Phaser.Scene {
       fontStyle: 'bold'
     }).setDepth(45);
 
-    this.add.rectangle(14, 88, 224, 4, 0x160d24)
+    this.add.rectangle(14, 88, 240, 4, 0x160d24)
       .setOrigin(0, 0.5)
       .setStrokeStyle(1, 0x5c3e7a)
       .setDepth(44);
@@ -223,7 +223,7 @@ export class HUDScene extends Phaser.Scene {
     // ---------------------------------------------------------
     // 2. TOP-CENTER BOSS BAR (With Delayed Trail Bar) & COMBO COUNTER
     // ---------------------------------------------------------
-    this.bossContainer = this.add.container(334, 22).setDepth(44).setVisible(false);
+    this.bossContainer = this.add.container(342, 22).setDepth(44).setVisible(false);
     const bossFrame = this.add.rectangle(0, 0, 168, 30, 0x0d0614, 0.94).setStrokeStyle(1.5, 0xc9a24b);
     const bossInner = this.add.rectangle(0, 0, 163, 25, 0x000000, 0).setStrokeStyle(1, 0x7a2433);
     const bossBg = this.add.rectangle(0, 5.5, 152, 9.5, 0x240608).setStrokeStyle(1, 0x9e2a2a);
@@ -501,12 +501,12 @@ export class HUDScene extends Phaser.Scene {
     // Story Progress & Objective
     if (storyProgress) {
       const pct = Math.max(0, Math.min(100, Math.round(storyProgress.scenarioProgress)));
-      this.storyProgressFill.setSize(Math.max(1, 224 * (pct / 100)), 4);
+      this.storyProgressFill.setSize(Math.max(1, 240 * (pct / 100)), 4);
       const shortAct = storyProgress.getScenarioName().replace(' — ', ' · ');
       const titleStr = `${shortAct} (${pct}%)`;
-      this.storyTitleText.setText(titleStr.length > 36 ? `${titleStr.slice(0, 35)}…` : titleStr);
+      this.storyTitleText.setText(titleStr.length > 40 ? `${titleStr.slice(0, 39)}…` : titleStr);
       const rawObj = sanitizeGothicText(storyProgress.getCurrentObjective());
-      const objStr = rawObj.length > 38 ? `${rawObj.slice(0, 37)}…` : rawObj;
+      const objStr = rawObj.length > 42 ? `${rawObj.slice(0, 41)}…` : rawObj;
       this.storyObjectiveText.setText(`▸ ${objStr}`);
     }
 
@@ -532,7 +532,7 @@ export class HUDScene extends Phaser.Scene {
       if (currentWeapon.durability !== Infinity) {
         weaponStr += ` [${currentWeapon.durability}]`;
       }
-      this.weaponBadgeText.setText(weaponStr.length > 24 ? `${weaponStr.slice(0, 23)}…` : weaponStr);
+      this.weaponBadgeText.setText(weaponStr.length > 30 ? `${weaponStr.slice(0, 29)}…` : weaponStr);
       this.weaponBadgeText.setColor('#e5daf5');
     }
 

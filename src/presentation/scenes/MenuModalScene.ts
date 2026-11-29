@@ -313,11 +313,11 @@ export class MenuModalScene extends Phaser.Scene {
         fontStyle: 'bold'
       }).setOrigin(1, 0);
 
-      // Bar container & fill
-      const barBg = this.add.rectangle(100, sy + 13, barW, 6, 0x0c0714).setStrokeStyle(1, 0x3d274f);
+      // Bar container & fill (clean vertical breathing room below value labels)
+      const barBg = this.add.rectangle(100, sy + 16, barW, 6, 0x0c0714).setStrokeStyle(1, 0x3d274f);
       const safePct = isNaN(s.pct) ? 0 : Math.max(0, Math.min(1, s.pct));
       const fillW = Math.max(0, Math.min(barW, barW * safePct));
-      const barFill = this.add.rectangle(-40 + fillW / 2, sy + 13, fillW, 6, Phaser.Display.Color.HexStringToColor(s.col).color);
+      const barFill = this.add.rectangle(-40 + fillW / 2, sy + 16, fillW, 6, Phaser.Display.Color.HexStringToColor(s.col).color);
 
       this.contentContainer.add([labelText, valText, barBg, barFill]);
     });
@@ -464,7 +464,7 @@ export class MenuModalScene extends Phaser.Scene {
         id: 'act1',
         title: 'I. OAKHAVEN (CAPS I–VI)',
         sub: 'Las Cenizas de la Inquisición',
-        portrait: 'morwenna_crucible',
+        portrait: 'portrait_morwenna',
         speaker: 'THOMAS & CEDRIC',
         text: '«Dieciocho inviernos vivió Thomas como un modesto monaguillo en Oakhaven, ignorando que en su sangre latía el fuego del Abismo legado por las nueve brujas sacrificadas en la Luna Roja. Cuando Madre Morwenna marchó con sus bestias de ceniza para arrancar a Elowen hacia la pira, el Padre Cedric entregó a Thomas el Rosario de Madera y la primera tablilla. Thomas despertó el fuego negro en su hoja, quebrando las hogueras de la Inquisición.»',
         quote: '«Shalem: "Un buen comienzo, monaguillo. Pero el humo de Oakhaven solo fue la mecha de la tormenta".»'
@@ -473,7 +473,7 @@ export class MenuModalScene extends Phaser.Scene {
         id: 'campanario',
         title: 'II. EL CAMPANARIO (CAPS VII–IX)',
         sub: 'La Reja Suelta y el Granero',
-        portrait: 'elowen_campanario',
+        portrait: 'portrait_elowen',
         speaker: 'ELOWEN & KHATERINE',
         text: '«Recluida en la celda del campanario, Elowen soportó el castigo de la sal gruesa. Antes de que los caballeros dorados la trasladasen a Londinium como ofrenda, Elowen quebró el crisol sagrado de Morwenna con su luz plateada. Con carbón y una tira de lino atada a su pájaro de madera, envió su mensaje a Thomas: "Londinium es sacrificio. Reja suelta." Al otro lado, Khaterine recuperó las dos hojas del Colmillo del Sauce Negro bajo la losa del granero.»',
         quote: '«Shalem: "El coraje de esa chica supera al de cualquier rey con corona de latón podrido".»'
@@ -593,8 +593,9 @@ export class MenuModalScene extends Phaser.Scene {
       wordWrap: { width: rightW - 28 }
     }).setOrigin(0.5);
 
-    const detailObjects: Phaser.GameObjects.GameObject[] = [detailBg, detailInner, border, bannerTitle, speakerBanner, divider, body, quoteBox, quoteText];
-    if (img) detailObjects.unshift(img);
+    const detailObjects: Phaser.GameObjects.GameObject[] = [detailBg, detailInner];
+    if (img) detailObjects.push(img);
+    detailObjects.push(border, bannerTitle, speakerBanner, divider, body, quoteBox, quoteText);
     this.contentContainer.add(detailObjects);
   }
 
@@ -604,14 +605,14 @@ export class MenuModalScene extends Phaser.Scene {
   private renderControlsTab(): void {
     const controls = [
       { key: 'WASD / Flechas', desc: 'Movimiento en 2.5D: Desplazamiento y profundidad.' },
-      { key: 'J', desc: 'Ataque Ligero / Rúnico: Cadencia rápida y combos continuos.' },
+      { key: 'J', desc: 'Ataque Ligero / Rúnico: Combo 3x y flechas elementales [R].' },
       { key: 'K', desc: 'Ataque Fuerte (x1.6): Quiebra guardia y causa alto impacto.' },
       { key: 'L (Mantener)', desc: 'Guardia & Parry: Bloquea y repele con timing exacto.' },
-      { key: 'ESPACIO', desc: 'Esquiva / Dash: Evasión acrobática con invulnerabilidad.' },
+      { key: 'ESPACIO', desc: 'Esquiva Perfecta: Cámara lenta y contraataque +50%.' },
       { key: 'TAB', desc: 'Cambiar Héroe: Alterna entre Thomas y Khaterine en combate.' },
-      { key: 'T / Q', desc: 'Lanzar Arma (Opción B): Desarme táctico para noquear a distancia.' },
-      { key: 'E', desc: 'Rematar / Hablar: Ejecuta objetivos aturdidos o interactúa con el mundo.' },
-      { key: 'C', desc: 'Charlas de Lore: Diálogos canónicos con Elowen y Cedric.' },
+      { key: 'T / H', desc: 'Lanzar Arma [T] · Bálsamo de la Doncella [H] (+45 HP).' },
+      { key: 'E', desc: 'Rematar / Hablar: Ejecuta enemigos aturdidos o interactúa.' },
+      { key: 'C', desc: 'Charlas de Grupo: Diálogos canónicos entre Thomas, Khaterine y Shalem.' },
       { key: 'P / ESC', desc: 'Menú & Códice: Arsenal, profecía, crónicas y pausa.' }
     ];
 

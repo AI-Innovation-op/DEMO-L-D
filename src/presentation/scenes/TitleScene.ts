@@ -393,6 +393,7 @@ export class TitleScene extends Phaser.Scene {
   // ==========================================
   private showCharacterSelectModal(): void {
     this.closeModal();
+    this.selectedCharacter = 'thomas';
 
     this.activeModalContainer = this.add.container(320, 180).setDepth(50);
 
@@ -541,7 +542,6 @@ export class TitleScene extends Phaser.Scene {
     }).setOrigin(0.5);
 
     bg.on('pointerover', () => {
-      this.selectedCharacter = charId;
       bg.setFillStyle(0x2d1747, 0.98);
       bg.setStrokeStyle(2, 0xffd700);
       nameTxt.setColor('#ffffff');

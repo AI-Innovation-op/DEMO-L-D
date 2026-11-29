@@ -519,10 +519,19 @@ export class GameScene extends Phaser.Scene {
       fontStyle: 'bold'
     }).setOrigin(0.5).setDepth(350).setVisible(false);
 
-    // 11. Launch HUDScene if not already running
+    // 11. Launch HUDScene if not already running & reset stuck keys on scene resume
     if (!this.scene.isActive('HUDScene')) {
       this.scene.launch('HUDScene');
+    } else {
+      this.scene.setVisible(true, 'HUDScene');
     }
+    this.events.off('resume');
+    this.events.on('resume', () => {
+      this.input.keyboard?.resetKeys();
+      if (this.scene.isActive('HUDScene')) {
+        this.scene.setVisible(true, 'HUDScene');
+      }
+    });
 
     // Load Initial Scenario (Oakhaven, Londinium or Catedral Invertida)
     this.loadScenario(this.initialScenario);
@@ -553,13 +562,15 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
-    if (this.isTransitioningAct || this.player.state === CharacterState.DEAD) {
-      if (this.player.state === CharacterState.DEAD) {
-        if (!this.isGameOverModalOpen) {
-          this.triggerGameOver();
-        } else {
-          this.handleGameOverInput();
-        }
+    if (this.isTransitioningAct) {
+      return;
+    }
+
+    if (this.player.state === CharacterState.DEAD) {
+      if (!this.isGameOverModalOpen) {
+        this.triggerGameOver();
+      } else {
+        this.handleGameOverInput();
       }
       return;
     }
@@ -1195,6 +1206,9 @@ export class GameScene extends Phaser.Scene {
     this.isDilemmaModalOpen2D = true;
     this.isEclipseEndingView2D = false;
     this.dilemmaFocusIndex2D = 0;
+    if (this.scene.isActive('HUDScene')) {
+      this.scene.setVisible(false, 'HUDScene');
+    }
     this.audio.playCosmicChime();
     this.renderChapterXXDilemmaView();
   }
@@ -1205,6 +1219,7 @@ export class GameScene extends Phaser.Scene {
     this.dilemmaModalContainer = container;
 
     const backdrop = this.add.rectangle(0, 0, 640, 360, this.isEclipseEndingView2D ? 0x0a0308 : 0x06030d, 0.90)
+      .setScrollFactor(0)
       .setInteractive();
     backdrop.on('pointerdown', (p: Phaser.Input.Pointer) => p.event.stopPropagation());
 
@@ -1238,6 +1253,7 @@ export class GameScene extends Phaser.Scene {
       const isCanonFocus = this.dilemmaFocusIndex2D === 0;
       const btnCanonBg = this.add.rectangle(0, 14, 464, 36, isCanonFocus ? 0x2e1b4a : 0x191029, 0.98)
         .setStrokeStyle(isCanonFocus ? 1.8 : 1, isCanonFocus ? 0xffd700 : 0x705296)
+        .setScrollFactor(0)
         .setInteractive({ useHandCursor: true });
       const btnCanonTxt = this.add.text(
         0,
@@ -1253,6 +1269,7 @@ export class GameScene extends Phaser.Scene {
 
       const btnDarkBg = this.add.rectangle(0, 62, 464, 34, !isCanonFocus ? 0x3b1020 : 0x1a0b14, 0.96)
         .setStrokeStyle(!isCanonFocus ? 1.8 : 1, !isCanonFocus ? 0xff6688 : 0x66293d)
+        .setScrollFactor(0)
         .setInteractive({ useHandCursor: true });
       const btnDarkTxt = this.add.text(
         0,
@@ -1308,6 +1325,7 @@ export class GameScene extends Phaser.Scene {
 
       const btnRewindBg = this.add.rectangle(0, 48, 430, 34, 0x2f1b4d, 0.98)
         .setStrokeStyle(1.8, 0xffd700)
+        .setScrollFactor(0)
         .setInteractive({ useHandCursor: true });
       const btnRewindTxt = this.add.text(0, 48, '↺ [E / ENTER] REBOBINAR AL ALTAR Y ELEGIR EL VERDADERO AMANECER', {
         fontFamily: 'Cinzel, monospace',
@@ -1318,6 +1336,7 @@ export class GameScene extends Phaser.Scene {
 
       const btnTitleBg = this.add.rectangle(0, 90, 260, 24, 0x170b14, 0.95)
         .setStrokeStyle(1, 0x703449)
+        .setScrollFactor(0)
         .setInteractive({ useHandCursor: true });
       const btnTitleTxt = this.add.text(0, 90, '⮌ [ESC] VOLVER AL TÍTULO', {
         fontFamily: 'monospace',
@@ -1375,6 +1394,9 @@ export class GameScene extends Phaser.Scene {
     this.dilemmaModalContainer = undefined;
     this.isDilemmaModalOpen2D = false;
     this.isEclipseEndingView2D = false;
+    if (this.scene.isActive('HUDScene')) {
+      this.scene.setVisible(true, 'HUDScene');
+    }
   }
 
   private handleDilemmaModalInput(): void {
@@ -3462,6 +3484,10 @@ export class GameScene extends Phaser.Scene {
     if (this.isGameOverModalOpen) return;
     this.isGameOverModalOpen = true;
 
+    if (this.scene.isActive('HUDScene')) {
+      this.scene.setVisible(false, 'HUDScene');
+    }
+
     this.audio.playSfx('glass_shatter');
     this.cameras.main.flash(450, 160, 20, 20);
     this.cameras.main.shake(300, 0.02);
@@ -3473,7 +3499,9 @@ export class GameScene extends Phaser.Scene {
 
     this.gameOverContainer = this.add.container(vpX2D(320), vpY2D(180)).setDepth(450).setScrollFactor(0);
 
-    const dimBg = this.add.rectangle(0, 0, 640, 360, 0x05020a, 0.88).setInteractive();
+    const dimBg = this.add.rectangle(0, 0, 640, 360, 0x05020a, 0.88)
+      .setScrollFactor(0)
+      .setInteractive();
     dimBg.on('pointerdown', (p: Phaser.Input.Pointer) => p.event.stopPropagation());
 
     const frameW = 440;
@@ -3508,6 +3536,7 @@ export class GameScene extends Phaser.Scene {
 
     const btnRetryBg = this.add.rectangle(0, 18, 260, 28, 0x3a1448, 0.98)
       .setStrokeStyle(1.5, 0xffd700)
+      .setScrollFactor(0)
       .setInteractive({ useHandCursor: true });
     const btnRetryText = this.add.text(0, 18, '⚔ REINTENTAR ESCENARIO ⚔', {
       fontFamily: 'Cinzel, monospace',
@@ -3518,6 +3547,7 @@ export class GameScene extends Phaser.Scene {
 
     const btnMenuBg = this.add.rectangle(0, 56, 260, 28, 0x140a1c, 0.92)
       .setStrokeStyle(1, 0x5a2d6b)
+      .setScrollFactor(0)
       .setInteractive({ useHandCursor: true });
     const btnMenuText = this.add.text(0, 56, '⮌ VOLVER AL MENÚ PRINCIPAL', {
       fontFamily: 'Cinzel, monospace',
@@ -3525,13 +3555,23 @@ export class GameScene extends Phaser.Scene {
       color: '#cbb6de'
     }).setOrigin(0.5);
 
+    const restoreFallenParty = () => {
+      this.player.heal(this.player.stats.maxHealth);
+      this.player.stats.restorePosture(this.player.stats.maxPosture);
+      this.allyChar.heal(this.allyChar.stats.maxHealth);
+      this.allyChar.stats.restorePosture(this.allyChar.stats.maxPosture);
+    };
+
     const retryAction = () => {
+      restoreFallenParty();
       this.closeGameOverModal();
       this.saveCheckpoint();
       this.transitionToActWithLoading(this.currentScenario, true);
     };
 
     const menuAction = () => {
+      restoreFallenParty();
+      this.isTransitioningAct = true;
       this.closeGameOverModal();
       this.saveCheckpoint();
       if (this.scene.isActive('HUDScene')) {
@@ -3564,6 +3604,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private handleGameOverInput(): void {
+    const gp = this.gamepadAdapter.poll();
     if (
       (this.keyW && Phaser.Input.Keyboard.JustDown(this.keyW)) ||
       (this.cursors && Phaser.Input.Keyboard.JustDown(this.cursors.up))
@@ -3578,7 +3619,8 @@ export class GameScene extends Phaser.Scene {
     }
     if (
       (this.keyEnter && Phaser.Input.Keyboard.JustDown(this.keyEnter)) ||
-      (this.keySpace && Phaser.Input.Keyboard.JustDown(this.keySpace))
+      (this.keySpace && Phaser.Input.Keyboard.JustDown(this.keySpace)) ||
+      gp.interactOrConfirmPressed
     ) {
       if (this.gameOverButtons[this.gameOverFocusIndex]) {
         this.gameOverButtons[this.gameOverFocusIndex].action();
@@ -3608,6 +3650,9 @@ export class GameScene extends Phaser.Scene {
       this.gameOverContainer = undefined;
     }
     this.isGameOverModalOpen = false;
+    if (!this.isTransitioningAct && this.scene.isActive('HUDScene')) {
+      this.scene.setVisible(true, 'HUDScene');
+    }
   }
 
   /** Persist full session (level, EXP, weapons, relics) and lightweight checkpoint to localStorage. */
