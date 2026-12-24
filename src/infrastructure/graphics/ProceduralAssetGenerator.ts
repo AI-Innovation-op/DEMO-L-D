@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { BossPixelArtGenerator2D } from './BossPixelArtGenerator2D';
 
 /**
  * High-Fidelity Procedural Pixel Art Generator
@@ -1878,5 +1879,8 @@ export class ProceduralAssetGenerator {
         c.refresh();
       }
     }
+
+    // Dedicated multi-frame pixel-art spritesheets for Acts II-V bosses & Shalem Abyssal Lion
+    BossPixelArtGenerator2D.generateAll(scene);
   }
 }

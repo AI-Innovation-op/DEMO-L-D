@@ -45,6 +45,7 @@ import {
   vpX2D,
   vpY2D
 } from '../ui/CrispTextPipeline';
+import { Boss2DMechanicsController } from '../../domain/combat/Boss2DMechanics';
 
 export class GameScene extends Phaser.Scene {
   // Dual Characters (Thomas & Khaterine)
@@ -156,6 +157,22 @@ export class GameScene extends Phaser.Scene {
   private isShalemLion2DActive: boolean = false;
   private shalemLion2DTimer: number = 0;
   private firstDawnOverlay2D?: Phaser.GameObjects.Rectangle;
+  public bossMechanics2D: Boss2DMechanicsController = new Boss2DMechanicsController();
+  private activeSlagPools2D: Array<{
+    ring: Phaser.GameObjects.Ellipse;
+    core: Phaser.GameObjects.Ellipse;
+    x: number;
+    y: number;
+    remainingMs: number;
+    tickTimerMs: number;
+  }> = [];
+  private activeMalphasDecoys2D: Array<{
+    clone: Phaser.GameObjects.Sprite;
+    ring: Phaser.GameObjects.Arc;
+    x: number;
+    y: number;
+    timerMs: number;
+  }> = [];
 
   // Game Over Modal State
   private isGameOverModalOpen: boolean = false;
@@ -2202,6 +2219,39 @@ export class GameScene extends Phaser.Scene {
           this.spawnDamageNumber(this.currentBoss.position.x, this.currentBoss.position.y - 72, '⚡ ¡CONTRAATAQUE! (+50%)', true, '#7ef5ff');
         }
 
+        const bossMod = this.bossMechanics2D.resolveHitOnBoss({
+          bossId: this.currentBoss.id,
+          baseDamage: shownBossDmg,
+          isHeavy,
+          isComboFinisher: isFinisherCombo,
+          weaponId: this.player.disarmManager.getCurrentWeapon().id,
+          shatteredMirrorsCount: this.canonEvents2D.getShatteredMirrorCount()
+        });
+        if (bossMod.finalDamage !== shownBossDmg && this.currentBoss.health > 0) {
+          const diff = bossMod.finalDamage - shownBossDmg;
+          if (diff > 0) {
+            this.currentBoss.takeDamage(diff);
+          } else if (diff < 0) {
+            this.currentBoss.health = Math.min(this.currentBoss.maxHealth, this.currentBoss.health - diff);
+          }
+          shownBossDmg = bossMod.finalDamage;
+        }
+        if (bossMod.shieldBlocked) {
+          this.audio.playSfx('block');
+        } else if (bossMod.shieldShatteredNow) {
+          this.audio.playSfx('shield_break');
+          this.currentBoss.interruptAttack(1600);
+        }
+        if (bossMod.bonusCallout) {
+          this.spawnDamageNumber(
+            this.currentBoss.position.x,
+            this.currentBoss.position.y - 68,
+            bossMod.bonusCallout,
+            !bossMod.shieldBlocked,
+            bossMod.calloutColor || '#ffd700'
+          );
+        }
+
         // Phase 2 Act IV: Extra +15% damage per destroyed narcotic brazier against Rex Malphas
         if (this.currentScenario === 4 && this.destroyedBraziers2DCount > 0 && this.currentBoss.health > 0) {
           const extraDmg = Math.round(shownBossDmg * (this.destroyedBraziers2DCount * 0.15));
@@ -2436,6 +2486,38 @@ export class GameScene extends Phaser.Scene {
         this.applyFireArrowBurn2D(undefined, true);
       }
 
+      const rangedBossMod = this.bossMechanics2D.resolveHitOnBoss({
+        bossId: this.currentBoss.id,
+        baseDamage: shownBossDmg,
+        isHeavy,
+        isSilverArrow: arrowSpec.id === 'silver',
+        shatteredMirrorsCount: this.canonEvents2D.getShatteredMirrorCount()
+      });
+      if (rangedBossMod.finalDamage !== shownBossDmg && this.currentBoss.health > 0) {
+        const diff = rangedBossMod.finalDamage - shownBossDmg;
+        if (diff > 0) {
+          this.currentBoss.takeDamage(diff);
+        } else if (diff < 0) {
+          this.currentBoss.health = Math.min(this.currentBoss.maxHealth, this.currentBoss.health - diff);
+        }
+        shownBossDmg = rangedBossMod.finalDamage;
+      }
+      if (rangedBossMod.shieldBlocked) {
+        this.audio.playSfx('block');
+      } else if (rangedBossMod.shieldShatteredNow) {
+        this.audio.playSfx('shield_break');
+        this.currentBoss.interruptAttack(1600);
+      }
+      if (rangedBossMod.bonusCallout) {
+        this.spawnDamageNumber(
+          this.currentBoss.position.x,
+          this.currentBoss.position.y - 78,
+          rangedBossMod.bonusCallout,
+          !rangedBossMod.shieldBlocked,
+          rangedBossMod.calloutColor || '#ffd700'
+        );
+      }
+
       if (this.currentBoss.id === 'madre_morwenna' && prevPhase === BossPhaseType.PHASE_1 && this.currentBoss.phase === BossPhaseType.PHASE_2) {
         this.playAnimSafe(this.bossSprite, 'morwenna_phase2_shockwave', true);
         this.spawnAnimatedVfx(this.currentBoss.position.x, this.currentBoss.position.y - 35, 'fx_pyre_explosion', 1.1, false);
@@ -2602,21 +2684,24 @@ export class GameScene extends Phaser.Scene {
       fontStyle: 'bold'
     }).setOrigin(0.5).setDepth(450).setScrollFactor(0);
 
-    // Phase 3 Act V: Transform Shalem into the Colossal Crimson Ember Lion (2.2x scale + fiery tint)
+    // Phase 3 Act V: Transform Shalem into his True Form — Abyssal Obsidian & Gold Lion (`shalem_lion_2d`)
     if (this.currentScenario === 5 && this.shalemSprite) {
       this.isShalemLion2DActive = true;
       this.shalemLion2DTimer = 1.5;
-      this.tweens.add({
-        targets: this.shalemSprite,
-        scaleX: Math.abs(this.shalemSprite.scaleX) * 2.2,
-        scaleY: Math.abs(this.shalemSprite.scaleY) * 2.2,
-        duration: 420,
-        ease: 'Back.easeOut'
-      });
-      this.shalemSprite.setTint(0xff7733);
+      const lionTex = this.textures.exists('shalem_lion_idle') ? 'shalem_lion_idle' : 'shalem_lion_2d';
+      if (this.textures.exists(lionTex)) {
+        this.shalemSprite.clearTint();
+        this.shalemSprite.setTexture(lionTex, 0);
+        this.normalizeSprite(this.shalemSprite, 74, 74, 0.5, 0.92);
+        this.playAnimSafe(
+          this.shalemSprite,
+          this.anims.exists('shalem_lion_idle') ? 'shalem_lion_idle' : 'shalem_lion_2d_idle',
+          true
+        );
+      }
       this.spawnAnimatedVfx(this.shalemSprite.x, this.shalemSprite.y - 24, 'fx_pyre_explosion', 1.15, false);
-      this.spawnDamageNumber(this.shalemSprite.x, this.shalemSprite.y - 60, '✦ ¡SHALEM: LEÓN DE BRASAS!', true, '#ff7733');
-      this.triggerShalemBalloon("✦ ¡SHALEM ROMPE SU PACTO: LEÓN DE BRASAS! ¡Atacará a Astaroth cada 3s (-45 HP)!", 4800);
+      this.spawnDamageNumber(this.shalemSprite.x, this.shalemSprite.y - 60, '✦ ¡SHALEM: LEÓN ABISMAL!', true, '#ffd700');
+      this.triggerShalemBalloon('✦ ¡SHALEM ROMPE SU PACTO: LEÓN ABISMAL! ¡Desgarrará a Astaroth cada 3s (-45 HP)!', 4800);
     }
 
     this.tweens.add({
@@ -2697,6 +2782,15 @@ export class GameScene extends Phaser.Scene {
     const facing = this.player.facingDirection;
 
     if (isBoss && this.currentBoss && this.bossSprite) {
+      if (this.currentBoss.id === 'capitan_aureo') {
+        const brokeNow = this.bossMechanics2D.breakVaneTowerShield(4800);
+        if (brokeNow) {
+          this.audio.playSfx('shield_break');
+          this.spawnDamageNumber(sourceX, sourceY - 66, '✦ ¡ESCUDO DE TORRE QUEBRADO!', true, '#ffd700');
+        }
+      } else if (this.currentBoss.id === 'guardian_crisol') {
+        this.bossMechanics2D.exposeCrucibleValve(3000);
+      }
       this.currentBoss.posture = Math.max(0, this.currentBoss.posture - 65);
       if (this.currentBoss.posture === 0) {
         this.currentBoss.interruptAttack(2200);
@@ -3080,6 +3174,7 @@ export class GameScene extends Phaser.Scene {
 
   private handleBossDefeated(): void {
     if (!this.currentBoss) return;
+    this.clearUniqueBossHazards2D();
 
     this.audio.playFinisherSound(true);
     this.cameras.main.flash(600, 255, 215, 0);
@@ -3966,7 +4061,10 @@ export class GameScene extends Phaser.Scene {
     }
     this.shalemSprite.setDepth(this.shalemSprite.y);
     this.shalemShadow.setPosition(this.shalemSprite.x, this.shalemSprite.y).setDepth(this.shalemSprite.y - 1);
-    if (catDist > 2.5) {
+    if (this.isShalemLion2DActive) {
+      const lionIdle = this.anims.exists('shalem_lion_idle') ? 'shalem_lion_idle' : 'shalem_lion_2d_idle';
+      this.playAnimSafe(this.shalemSprite, lionIdle);
+    } else if (catDist > 2.5) {
       this.playAnimSafe(this.shalemSprite, 'shalem_walk');
     } else {
       this.playAnimSafe(this.shalemSprite, 'shalem_sit_idle');
@@ -4290,8 +4388,9 @@ export class GameScene extends Phaser.Scene {
       this.kitingTimer = 0;
     }
 
-    // Phase 2 Ground Flame Pillars (Pilar 3)
+    // Phase 2 Ground Flame Pillars (Pilar 3) & Unique Act II-V Boss Mechanics
     this.updateFlamePillars(delta);
+    this.updateUniqueBossMechanics2D(delta, aliveEnemies);
 
     // Phase 2 Act III: Active Combat Allies Martín & Tobías flank Captain Áureo Vane (-15 HP every 2.5s)
     if (this.currentScenario === 3 && this.martinSprite && this.tobiasSprite && this.currentBoss.health > 0) {
@@ -4323,15 +4422,18 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    // Phase 3 Act V: Colossal Crimson Ember Lion Shalem strikes Astaroth every 3.0s (-45 HP)
+    // Phase 3 Act V: Abyssal Lion Shalem strikes Astaroth every 3.0s (-45 HP)
     if (this.currentScenario === 5 && this.isShalemLion2DActive && this.currentBoss.health > 0) {
       this.shalemLion2DTimer += delta / 1000;
       if (this.shalemLion2DTimer >= 3.0) {
         this.shalemLion2DTimer = 0;
+        if (this.shalemSprite) {
+          this.playAnimSafe(this.shalemSprite, 'shalem_lion_2d_attack', true);
+        }
         this.currentBoss.takeDamage(45);
         this.audio.playCombatHit(true);
         this.spawnAnimatedVfx(this.bossSprite.x, this.bossSprite.y - 32, 'fx_slash_gold', 1.3, false);
-        this.spawnDamageNumber(this.bossSprite.x, this.bossSprite.y - 72, '🦁 ¡LEÓN DE BRASAS! -45', true, '#ff7733');
+        this.spawnDamageNumber(this.bossSprite.x, this.bossSprite.y - 72, '✦ ¡SHALEM LEÓN ABISMAL! -45', true, '#ffd700');
         if (this.currentBoss.health <= 0) {
           this.handleBossDefeated();
           return;
@@ -4342,18 +4444,7 @@ export class GameScene extends Phaser.Scene {
     // Handle Telegraphed Boss Strike completion
     if (shouldStrike) {
       this.clearBossWarning();
-      if (this.currentBoss.id === 'madre_morwenna') {
-        const strikeAnim = this.currentBoss.phase === BossPhaseType.PHASE_2 ? 'morwenna_phase2_whirlwind' : 'morwenna_swing_crucible';
-        this.playAnimSafe(this.bossSprite, strikeAnim, true);
-      } else if (this.currentBoss.id === 'guardian_crisol') {
-        this.playAnimSafe(this.bossSprite, 'zealot_heavy_slam', true);
-      } else if (this.currentBoss.id === 'capitan_aureo') {
-        this.playAnimSafe(this.bossSprite, 'skeleton_claymore_slash', true);
-      } else if (this.currentBoss.id === 'rex_malphas') {
-        this.playAnimSafe(this.bossSprite, 'morwenna_phase2_lunge', true);
-      } else if (this.currentBoss.id === 'astaroth') {
-        this.playAnimSafe(this.bossSprite, 'morwenna_phase2_whirlwind', true);
-      }
+      this.playAnimSafe(this.bossSprite, this.resolveBoss2DAnimKey(this.currentBoss.id, 'attack'), true);
 
       if (dist < 85) {
         // Check for Perfect Parry against Boss!
@@ -4420,20 +4511,8 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
-    // Keep ALL 5 Act bosses looping their proper idle/patrol animation cleanly
-    if (this.currentBoss.id === 'madre_morwenna') {
-      const idleAnim = this.currentBoss.phase === BossPhaseType.PHASE_2 ? 'morwenna_phase2_idle' : 'morwenna_levitate_idle';
-      this.playAnimSafe(this.bossSprite, idleAnim);
-    } else if (this.currentBoss.id === 'guardian_crisol') {
-      this.playAnimSafe(this.bossSprite, 'zealot_patrol');
-    } else if (this.currentBoss.id === 'capitan_aureo') {
-      this.playAnimSafe(this.bossSprite, 'skeleton_patrol');
-    } else if (this.currentBoss.id === 'rex_malphas') {
-      const idleAnim = this.currentBoss.phase === BossPhaseType.PHASE_2 ? 'morwenna_phase2_idle' : 'morwenna_levitate_idle';
-      this.playAnimSafe(this.bossSprite, idleAnim);
-    } else if (this.currentBoss.id === 'astaroth') {
-      this.playAnimSafe(this.bossSprite, 'morwenna_phase2_idle');
-    }
+    // Keep ALL 5 Act bosses looping their dedicated idle/patrol animation cleanly
+    this.playAnimSafe(this.bossSprite, this.resolveBoss2DAnimKey(this.currentBoss.id, 'idle'));
 
     // When minions are defeated or boss engages: advance in 2.5D!
     if ((aliveEnemies === 0 || this.currentBoss.phase === BossPhaseType.PHASE_2) && dist > 65) {
@@ -5202,8 +5281,13 @@ export class GameScene extends Phaser.Scene {
     this.shalemLion2DTimer = 0;
     this.firstDawnOverlay2D?.destroy();
     this.firstDawnOverlay2D = undefined;
+    this.bossMechanics2D.resetForAct(scenarioIndex);
+    this.clearUniqueBossHazards2D();
     if (this.shalemSprite) {
       this.shalemSprite.clearTint();
+      if (this.textures.exists('shalem_sit_idle')) {
+        this.shalemSprite.setTexture('shalem_sit_idle', 0);
+      }
       this.normalizeSprite(this.shalemSprite, 32, 32, 0.5, 0.95);
     }
     this.hasAlbaGrisAwakened = false;
@@ -5274,13 +5358,14 @@ export class GameScene extends Phaser.Scene {
       this.playAnimSafe(sp2, 'hound_patrol');
       this.enemySprites.set(e2.id, sp2);
 
-      // Boss Guardián del Crisol (synced domain position + patrol idle + facing player)
+      // Boss Guardián del Crisol (dedicated bronze foundry colossus pixel-art sheet)
       this.currentBoss = Boss.createGuardianCrisol();
       this.currentBoss.position = new Vector2(535, 260);
-      this.bossShadow = this.add.ellipse(535, 260, 32, 9, 0x000000, 0.5).setDepth(259);
-      this.bossSprite = this.normalizeSprite(this.add.sprite(535, 260, 'zealot_patrol', 0), 82, 82, 0.5, 0.9)
-        .setDepth(260).setFlipX(true).setTint(0xffaa66);
-      this.playAnimSafe(this.bossSprite, 'zealot_patrol');
+      this.bossShadow = this.add.ellipse(535, 260, 38, 10, 0x000000, 0.55).setDepth(259);
+      const crucibleTex = this.textures.exists('crucible_guardian_idle') ? 'crucible_guardian_idle' : 'crucible_guardian_2d';
+      this.bossSprite = this.normalizeSprite(this.add.sprite(535, 260, crucibleTex, 0), 92, 92, 0.5, 0.92)
+        .setDepth(260).setFlipX(true);
+      this.playAnimSafe(this.bossSprite, this.resolveBoss2DAnimKey('guardian_crisol', 'idle'));
       this.createBossMarker('Guardián del Crisol', 535, 260);
 
       const introText = introLines[0] ? `${introLines[0].speaker}: ${introLines[0].text}` : "Shalem: «Acto II: El Campanario y Granero»";
@@ -5319,13 +5404,14 @@ export class GameScene extends Phaser.Scene {
       this.playAnimSafe(sp2, 'skeleton_patrol');
       this.enemySprites.set(k1.id, sp2);
 
-      // Boss Capitán Áureo Vane
+      // Boss Capitán Áureo Vane (dedicated golden paladin & tower-shield pixel-art sheet)
       this.currentBoss = Boss.createCapitanAureo();
       this.currentBoss.position = new Vector2(535, 260);
-      this.bossShadow = this.add.ellipse(535, 260, 32, 9, 0x000000, 0.5).setDepth(259);
-      this.bossSprite = this.normalizeSprite(this.add.sprite(535, 260, 'skeleton_patrol', 0), 84, 84, 0.5, 0.9)
-        .setDepth(260).setFlipX(true).setTint(0xffe066);
-      this.playAnimSafe(this.bossSprite, 'skeleton_patrol');
+      this.bossShadow = this.add.ellipse(535, 260, 36, 10, 0x000000, 0.55).setDepth(259);
+      const vaneTex = this.textures.exists('captain_vane_guard_idle') ? 'captain_vane_guard_idle' : 'captain_vane_2d';
+      this.bossSprite = this.normalizeSprite(this.add.sprite(535, 260, vaneTex, 0), 90, 90, 0.5, 0.92)
+        .setDepth(260).setFlipX(true);
+      this.playAnimSafe(this.bossSprite, this.resolveBoss2DAnimKey('capitan_aureo', 'idle'));
       this.createBossMarker('Capitán Áureo Vane', 535, 260);
 
       const introText = introLines[0] ? `${introLines[0].speaker}: ${introLines[0].text}` : "Shalem: «Acto III: El Gran Puente de Piedra»";
@@ -5347,13 +5433,14 @@ export class GameScene extends Phaser.Scene {
       this.playAnimSafe(sp1, 'zealot_patrol');
       this.enemySprites.set(g1.id, sp1);
 
-      // Boss Rex Malphas
+      // Boss Rex Malphas (King Alaric pixel-art sprite + rotating Astral Clock Halo)
       this.currentBoss = Boss.createRexMalphas();
       this.currentBoss.position = new Vector2(545, 260);
-      this.bossShadow = this.add.ellipse(545, 260, 32, 9, 0x000000, 0.5).setDepth(259);
-      this.bossSprite = this.normalizeSprite(this.add.sprite(545, 260, 'morwenna_levitate_idle', 0), 96, 96, 0.5, 0.9)
-        .setDepth(260).setFlipX(true).setTint(0xdd99ff);
-      this.playAnimSafe(this.bossSprite, 'morwenna_levitate_idle');
+      this.bossShadow = this.add.ellipse(545, 260, 36, 10, 0x000000, 0.55).setDepth(259);
+      const malphasTex = this.textures.exists('malphas_astral_idle') ? 'malphas_astral_idle' : 'rex_malphas_2d';
+      this.bossSprite = this.normalizeSprite(this.add.sprite(545, 260, malphasTex, 0), 94, 94, 0.5, 0.92)
+        .setDepth(260).setFlipX(true);
+      this.playAnimSafe(this.bossSprite, this.resolveBoss2DAnimKey('rex_malphas', 'idle'));
       this.createBossMarker('Rex Malphas', 545, 260);
 
       const introText = introLines[0] ? `${introLines[0].speaker}: ${introLines[0].text}` : "Shalem: «Acto IV: Londinium»";
@@ -5443,13 +5530,14 @@ export class GameScene extends Phaser.Scene {
       this.playAnimSafe(sp1, 'skeleton_patrol');
       this.enemySprites.set(sh1.id, sp1);
 
-      // Boss Astaroth (Entidad Primordial del Abismo)
+      // Boss Astaroth (6-Winged Obsidian Seraph with Eclipsed Black Sun Core)
       this.currentBoss = Boss.createAstaroth();
       this.currentBoss.position = new Vector2(545, 260);
-      this.bossShadow = this.add.ellipse(545, 260, 48, 12, 0x000000, 0.6).setDepth(259);
-      this.bossSprite = this.normalizeSprite(this.add.sprite(545, 260, 'morwenna_phase2_idle', 0), 120, 120, 0.5, 0.9)
-        .setDepth(260).setFlipX(true).setTint(0xff66bb);
-      this.playAnimSafe(this.bossSprite, 'morwenna_phase2_idle');
+      this.bossShadow = this.add.ellipse(545, 260, 50, 12, 0x000000, 0.62).setDepth(259);
+      const astarothTex = this.textures.exists('astaroth_cosmic_idle') ? 'astaroth_cosmic_idle' : 'astaroth_titan_2d';
+      this.bossSprite = this.normalizeSprite(this.add.sprite(545, 260, astarothTex, 0), 124, 124, 0.5, 0.92)
+        .setDepth(260).setFlipX(true);
+      this.playAnimSafe(this.bossSprite, this.resolveBoss2DAnimKey('astaroth', 'idle'));
       this.createBossMarker('Astaroth', 545, 260);
 
       this.tweens.add({
@@ -5583,6 +5671,188 @@ export class GameScene extends Phaser.Scene {
         lifespan: 3600,
         frequency: 95
       }).setDepth(316);
+    }
+  }
+
+  /**
+   * Resolves the dedicated idle/attack animation key for all 5 Act bosses,
+   * automatically preferring external PNG sheets if dropped into `public/assets/enemies/`.
+   */
+  private resolveBoss2DAnimKey(bossId: string, kind: 'idle' | 'attack'): string {
+    if (bossId === 'madre_morwenna') {
+      const isP2 = this.currentBoss?.phase === BossPhaseType.PHASE_2;
+      if (kind === 'attack') {
+        return isP2 ? 'morwenna_phase2_whirlwind' : 'morwenna_swing_crucible';
+      }
+      return isP2 ? 'morwenna_phase2_idle' : 'morwenna_levitate_idle';
+    }
+    if (bossId === 'guardian_crisol') {
+      if (kind === 'attack') {
+        return this.anims.exists('crucible_guardian_hammer_slam')
+          ? 'crucible_guardian_hammer_slam'
+          : 'crucible_guardian_2d_attack';
+      }
+      return this.anims.exists('crucible_guardian_idle') ? 'crucible_guardian_idle' : 'crucible_guardian_2d_idle';
+    }
+    if (bossId === 'capitan_aureo') {
+      if (kind === 'attack') {
+        return this.anims.exists('captain_vane_verdict_slash')
+          ? 'captain_vane_verdict_slash'
+          : 'captain_vane_2d_attack';
+      }
+      return this.anims.exists('captain_vane_guard_idle') ? 'captain_vane_guard_idle' : 'captain_vane_2d_idle';
+    }
+    if (bossId === 'rex_malphas') {
+      if (kind === 'attack') {
+        return this.anims.exists('malphas_solar_combo') ? 'malphas_solar_combo' : 'rex_malphas_2d_attack';
+      }
+      return this.anims.exists('malphas_astral_idle') ? 'malphas_astral_idle' : 'rex_malphas_2d_idle';
+    }
+    if (kind === 'attack') {
+      return this.anims.exists('astaroth_black_sun_burst')
+        ? 'astaroth_black_sun_burst'
+        : 'astaroth_titan_2d_attack';
+    }
+    return this.anims.exists('astaroth_cosmic_idle') ? 'astaroth_cosmic_idle' : 'astaroth_titan_2d_idle';
+  }
+
+  private clearUniqueBossHazards2D(): void {
+    for (const pool of this.activeSlagPools2D) {
+      pool.ring.destroy();
+      pool.core.destroy();
+    }
+    this.activeSlagPools2D = [];
+
+    for (const decoy of this.activeMalphasDecoys2D) {
+      decoy.clone.destroy();
+      decoy.ring.destroy();
+    }
+    this.activeMalphasDecoys2D = [];
+  }
+
+  /**
+   * Drives the 4 unique canonical 2D Boss Combat Mechanics for Acts II–V.
+   */
+  private updateUniqueBossMechanics2D(delta: number, aliveEnemies: number): void {
+    if (!this.currentBoss || !this.bossSprite || this.currentBoss.health <= 0) return;
+
+    const engaged = aliveEnemies === 0 || Math.hypot(this.playerSprite.x - this.bossSprite.x, this.playerSprite.y - this.bossSprite.y) < 190;
+    const step = engaged
+      ? this.bossMechanics2D.update(delta, this.currentBoss.id, true)
+      : { triggerCrucibleSlagEruption: false, triggerMalphasAstralDecoy: false, vaneShieldRestoredNow: false };
+
+    if (step.vaneShieldRestoredNow) {
+      this.audio.playSfx('block');
+      this.spawnDamageNumber(this.bossSprite.x, this.bossSprite.y - 68, '▸ ESCUDO DE TORRE ALZADO', false, '#ffd700');
+    }
+
+    // 1. Act II (`guardian_crisol`): Molten Bronze Slag Eruption + Exposed Chest Valve
+    if (step.triggerCrucibleSlagEruption && this.currentBoss.state !== 'STUNNED') {
+      this.playAnimSafe(this.bossSprite, this.resolveBoss2DAnimKey('guardian_crisol', 'attack'), true);
+      this.cameras.main.shake(160, 0.012);
+      this.spawnDamageNumber(this.bossSprite.x, this.bossSprite.y - 70, '✦ ¡ESCORIA FUNDIDA · VÁLVULA ABIERTA!', true, '#ff8833');
+      for (let i = 0; i < 2; i++) {
+        const px = clampWorldX2D(this.playerSprite.x + (i === 0 ? -24 : 34), 48);
+        const py = clampWorldY2D(this.playerSprite.y + (i === 0 ? -6 : 10), true);
+        const ring = this.add.ellipse(px, py, 48, 16, 0x5c1a08, 0.75).setStrokeStyle(1.5, 0xff6611).setDepth(203);
+        const core = this.add.ellipse(px, py, 30, 10, 0xff8822, 0.85).setDepth(203.5);
+        this.activeSlagPools2D.push({ ring, core, x: px, y: py, remainingMs: 2800, tickTimerMs: 320 });
+      }
+    }
+
+    for (let i = this.activeSlagPools2D.length - 1; i >= 0; i--) {
+      const pool = this.activeSlagPools2D[i];
+      pool.remainingMs -= delta;
+      pool.tickTimerMs -= delta;
+      if (pool.tickTimerMs <= 0) {
+        pool.tickTimerMs = 650;
+        const dist = Math.hypot(this.playerSprite.x - pool.x, this.playerSprite.y - pool.y);
+        if (dist <= 26 && !this.isInvulnerable && this.player.state !== CharacterState.DODGING) {
+          this.player.takeHit(8, true);
+          this.spawnDamageNumber(this.playerSprite.x, this.playerSprite.y - 44, 8, false, '#ff6622');
+        }
+      }
+      if (pool.remainingMs <= 0) {
+        pool.ring.destroy();
+        pool.core.destroy();
+        this.activeSlagPools2D.splice(i, 1);
+      }
+    }
+
+    // 2. Act IV (`rex_malphas`): Astral *Ley del Deseo* Warp & Exploding Decoy Mirage
+    if (step.triggerMalphasAstralDecoy && this.currentBoss.state !== 'STUNNED') {
+      const oldX = this.bossSprite.x;
+      const oldY = this.bossSprite.y;
+      const newX = clampWorldX2D(this.playerSprite.x + (this.player.facingDirection > 0 ? 74 : -74), 60);
+      const newY = clampWorldY2D(this.playerSprite.y);
+
+      const clone = this.normalizeSprite(
+        this.add.sprite(oldX, oldY, this.bossSprite.texture.key, 0),
+        90,
+        90,
+        0.5,
+        0.92
+      )
+        .setAlpha(0.65)
+        .setTint(0xdd88ff)
+        .setFlipX(this.bossSprite.flipX)
+        .setDepth(oldY);
+      const ring = this.add.circle(oldX, oldY - 12, 34, 0x9b30ff, 0.22)
+        .setStrokeStyle(1.5, 0xffd700)
+        .setDepth(oldY - 1);
+
+      this.activeMalphasDecoys2D.push({ clone, ring, x: oldX, y: oldY, timerMs: 950 });
+
+      this.bossSprite.setPosition(newX, newY).setDepth(newY);
+      if (this.bossShadow) this.bossShadow.setPosition(newX, newY).setDepth(newY - 1);
+      this.currentBoss.position = new Vector2(newX, newY);
+      this.audio.playSfx('dodge');
+      this.spawnDamageNumber(newX, newY - 68, '✦ ¡LEY DEL DESEO!', false, '#e099ff');
+    }
+
+    for (let i = this.activeMalphasDecoys2D.length - 1; i >= 0; i--) {
+      const decoy = this.activeMalphasDecoys2D[i];
+      decoy.timerMs -= delta;
+      if (decoy.timerMs <= 0) {
+        const shattered = this.canonEvents2D.getShatteredMirrorCount();
+        const dmg = this.bossMechanics2D.computeMalphasDecoyDamage(shattered, 18);
+        if (dmg <= 0) {
+          this.spawnDamageNumber(decoy.x, decoy.y - 46, '✦ ¡ESPEJISMO DISIPADO!', false, '#a8ffda');
+        } else {
+          this.spawnAnimatedVfx(decoy.x, decoy.y - 24, 'fx_slash_abyss', 1.25, false);
+          this.cameras.main.shake(120, 0.01);
+          const d = Math.hypot(this.playerSprite.x - decoy.x, this.playerSprite.y - decoy.y);
+          if (d <= 46 && !this.isInvulnerable && this.player.state !== CharacterState.DODGING) {
+            this.player.takeHit(dmg, true);
+            this.spawnDamageNumber(this.playerSprite.x, this.playerSprite.y - 48, dmg, true, '#d966ff');
+          }
+        }
+        decoy.clone.destroy();
+        decoy.ring.destroy();
+        this.activeMalphasDecoys2D.splice(i, 1);
+      }
+    }
+
+    // 3. Act V (`astaroth`): Eclipsed Black Sun Inward Gravitational Pull during Windup / Phase 2
+    if (this.currentBoss.id === 'astaroth' && this.player.state !== CharacterState.DODGING) {
+      const shouldPull =
+        this.currentBoss.state === 'WINDUP' ||
+        (this.currentBoss.phase === BossPhaseType.PHASE_2 && engaged);
+      const pull = this.bossMechanics2D.computeAstarothGravityPull(
+        this.playerSprite.x,
+        this.playerSprite.y,
+        this.bossSprite.x,
+        this.bossSprite.y,
+        delta,
+        shouldPull
+      );
+      if (Math.abs(pull.pullDx) > 0.01 || Math.abs(pull.pullDy) > 0.01) {
+        const nx = clampWorldX2D(this.playerSprite.x + pull.pullDx * (this.currentBoss.state === 'WINDUP' ? 1.0 : 0.45));
+        const ny = clampWorldY2D(this.playerSprite.y + pull.pullDy * (this.currentBoss.state === 'WINDUP' ? 1.0 : 0.45));
+        this.playerSprite.setPosition(nx, ny).setDepth(ny);
+        this.playerShadow.setPosition(nx, ny).setDepth(ny - 1);
+        this.player.position = new Vector2(nx, ny);
+      }
     }
   }
 }
