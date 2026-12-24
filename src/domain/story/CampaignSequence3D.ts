@@ -122,8 +122,8 @@ export function resolveActiveCampaignObjective(s: CampaignWorldSnapshot3D): Camp
       romanLabel: m.romanLabel,
       title: m.title,
       objectiveText: s.currentArea === 'inverted_cathedral'
-        ? 'Interactúa con el Sol Purificado [E] o pulsa [Y] para abrir el Epílogo en Oakhaven'
-        : 'Viaja a la Colina del Viejo Roble [Y] para el Epílogo del Primer Amanecer',
+        ? 'Acércate al Sol Purificado [E] en el centro del altar para abrir el Primer Amanecer en Oakhaven'
+        : 'Sube por el sendero iluminado hacia la Colina del Viejo Roble para vivir el Primer Amanecer',
       targetArea: 'inverted_cathedral',
       waypoint: s.currentArea === 'inverted_cathedral' ? { x: 0, y: 2.35, z: -395 } : { x: 9.6, y: 2.2, z: 5.0 },
       beaconColorHex: 0xffdd55,
@@ -327,7 +327,7 @@ export function resolveActiveCampaignObjective(s: CampaignWorldSnapshot3D): Camp
         act: 2,
         romanLabel: m.romanLabel,
         title: m.title,
-        objectiveText: 'Sube por la escalera helicoidal oeste (+2.8m) hasta la Celda de Sal de Elowen [E]',
+        objectiveText: 'Sube por la escalera de madera del muro oeste hasta la Celda de Sal de Elowen [E]',
         targetArea: 'belltower_summit',
         waypoint: { x: -5.0, y: 2.8, z: -202 },
         beaconColorHex: 0xffd700,
@@ -452,7 +452,7 @@ export function resolveActiveCampaignObjective(s: CampaignWorldSnapshot3D): Camp
         act: 1,
         romanLabel: m.romanLabel,
         title: m.title,
-        objectiveText: 'Auxilia a Gedeón o Marta [E] en el Atrio de San Jude o conversa con Padre Cedric [E]',
+        objectiveText: 'Auxilia a Gedeón o Marta [E] junto al atrio de San Jude o conversa con Padre Cedric [E]',
         targetArea: 'surface',
         waypoint: { x: -2.5, y: 0, z: 2.7 },
         beaconColorHex: 0x88ffaa,
@@ -466,7 +466,7 @@ export function resolveActiveCampaignObjective(s: CampaignWorldSnapshot3D): Camp
       act: 1,
       romanLabel: m.romanLabel,
       title: m.title,
-      objectiveText: 'Sube la Colina del Viejo Roble al este (+2.2m) y entrega el Pájaro de Sauce a Elowen [E]',
+      objectiveText: 'Sigue los faroles del sendero junto al atrio hacia el Viejo Roble y entrega el pájaro a Elowen [E]',
       targetArea: 'surface',
       waypoint: { x: 9.4, y: 2.2, z: 5.0 },
       beaconColorHex: 0xffd700,
@@ -483,7 +483,7 @@ export function resolveActiveCampaignObjective(s: CampaignWorldSnapshot3D): Camp
       act: 1,
       romanLabel: m.romanLabel,
       title: m.title,
-      objectiveText: 'Reúnete con Khaterine [E] / [TAB] y despeja los centinelas de la Calle Mayor',
+      objectiveText: 'Cambia o habla con Khaterine [TAB / E] y vence al Sabueso de Ceniza en la entrada de la Calle Mayor',
       targetArea: 'surface',
       waypoint: { x: 2.2, y: 0, z: -3.5 },
       beaconColorHex: 0xd999ff,
@@ -499,7 +499,7 @@ export function resolveActiveCampaignObjective(s: CampaignWorldSnapshot3D): Camp
       act: 1,
       romanLabel: m.romanLabel,
       title: m.title,
-      objectiveText: 'Prepara un bálsamo en el Caldero de Elowen [E / B] o marcha al norte hacia la Gran Pira',
+      objectiveText: 'Prepara un Bálsamo de la Doncella en el Caldero de Elowen [E / B] junto al atrio',
       targetArea: 'surface',
       waypoint: { x: -2.4, y: 0, z: -0.7 },
       beaconColorHex: 0x2ecc71,
@@ -515,8 +515,8 @@ export function resolveActiveCampaignObjective(s: CampaignWorldSnapshot3D): Camp
     romanLabel: m5.romanLabel,
     title: m5.title,
     objectiveText: s.morwennaAwakened
-      ? 'Derrota a Madre Morwenna en la Gran Pira (usa Lock-On [R], Parry [L] y Esquiva [ESPACIO])'
-      : 'Marcha al norte por la Calle Mayor hacia la Plaza de la Gran Pira (Z = -21)',
+      ? 'Derrota a Madre Morwenna en la Gran Pira (fija objetivo [R], Parry [L] y Esquiva [ESPACIO])'
+      : 'Sigue las farolas hacia el fondo de la Calle Mayor hasta la Plaza de la Gran Pira',
     targetArea: 'surface',
     waypoint: { x: 0, y: 0, z: -21.0 },
     beaconColorHex: 0xff4433,

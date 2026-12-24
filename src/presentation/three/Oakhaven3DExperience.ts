@@ -54,6 +54,7 @@ import {
 import { HudCompactController3D } from './HudCompactController3D';
 import { CombatSpectacleVfx3D } from './CombatSpectacleVfx3D';
 import { GothicArchitectureBuilder3D } from './GothicArchitectureBuilder3D';
+import { CameraOcclusionResolver3D } from './CameraOcclusionResolver3D';
 
 export interface CombatStats3D {
   health: number;
@@ -561,6 +562,9 @@ export class Oakhaven3DExperience {
 
   // Compact 3D HUD & Collapsible Menu / Dev Drawers
   private hudCompactController: HudCompactController3D = new HudCompactController3D(7.5);
+  private cameraOcclusionResolver: CameraOcclusionResolver3D = new CameraOcclusionResolver3D();
+  private isDeveloperModeVisible: boolean =
+    typeof window !== 'undefined' && window.location.search.includes('dev=1');
   private hudTopLeftEl?: HTMLDivElement;
   private hudTopRightEl?: HTMLDivElement;
   private compactMenuDrawerEl?: HTMLDivElement;
@@ -1103,7 +1107,7 @@ export class Oakhaven3DExperience {
       roughness: 0.8
     });
 
-    // 1. Six Mossy Stone Steps ascending from x = 4.7 to x = 8.3 (z = 5.0)
+    // 1. Six Mossy Stone Steps ascending from x = 4.7 to x = 8.3 (z = 5.0) + Visible Lit Guide Trail from Atrium!
     for (let i = 0; i < 6; i++) {
       const stepX = 4.9 + i * 0.62;
       const stepH = this.getTerrainHeightAt(stepX, 5.0);
@@ -1112,6 +1116,26 @@ export class Oakhaven3DExperience {
       stepMesh.castShadow = true;
       stepMesh.receiveShadow = true;
       this.oakHillGroup.add(stepMesh);
+    }
+
+    // Warm Diegetic Trail Lanterns & Silver-Gold Stepping Markers guiding players from San Jude Atrium up to Elowen
+    const postWoodMat = new THREE.MeshStandardMaterial({ color: 0x3d2817, roughness: 0.85 });
+    const lanternFlameMat = new THREE.MeshBasicMaterial({ color: 0xffd97d });
+    const trailGuideSpots = [
+      { x: 2.9, z: 4.85 },
+      { x: 4.45, z: 3.45 },
+      { x: 6.25, z: 3.45 },
+      { x: 8.1, z: 3.55 }
+    ];
+    for (const spot of trailGuideSpots) {
+      const groundY = this.getTerrainHeightAt(spot.x, spot.z);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 1.05, 6), postWoodMat);
+      post.position.set(spot.x, groundY + 0.52, spot.z);
+      const lantern = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), lanternFlameMat);
+      lantern.position.set(spot.x, groundY + 1.08, spot.z);
+      const glow = new THREE.PointLight(0xffcc66, 1.15, 4.8);
+      glow.position.set(spot.x, groundY + 1.12, spot.z);
+      this.oakHillGroup.add(post, lantern, glow);
     }
 
     // 2. Old Oak Hill Plateau (x: 8.2..13.2, z: 1.0..9.0, height: 2.2m)
@@ -6620,10 +6644,15 @@ export class Oakhaven3DExperience {
     const clamped = Math.max(1, Math.min(20, Math.floor(chapterId)));
     const wasAlreadyUnlocked = this.canonChapterManager.isChapterUnlocked(clamped);
     this.canonChapterManager.unlockChapter(clamped);
-    this.canonChapterManager.selectChapter(clamped);
-    this.currentCanonChapterId = clamped;
 
-    if (announce && (!wasAlreadyUnlocked || !this.announcedChapterIds.has(clamped))) {
+    // Never regress active chapter backward when optional/earlier interactions are completed out of order!
+    const isForwardOrCurrent = clamped >= this.currentCanonChapterId;
+    if (isForwardOrCurrent) {
+      this.canonChapterManager.selectChapter(clamped);
+      this.currentCanonChapterId = clamped;
+    }
+
+    if (announce && isForwardOrCurrent && (!wasAlreadyUnlocked || !this.announcedChapterIds.has(clamped))) {
       this.showCinematicChapterBanner(clamped);
     }
   }
@@ -6987,78 +7016,77 @@ export class Oakhaven3DExperience {
 
     this.uiOverlay.innerHTML = `
       <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-        <!-- Left Column: Compact Hero Vitals + Collapsible Live Quest Tracker -->
-        <div id="p3d-hud-top-left" style="display: flex; flex-direction: column; gap: 4px; max-width: 215px; transition: opacity 0.35s ease; pointer-events: auto;">
-          <div style="display: flex; gap: 6px; background: rgba(12, 8, 22, 0.88); backdrop-filter: blur(4px); border: 1.2px solid rgba(212, 175, 55, 0.88); border-radius: 5px; padding: 4px 6px; min-width: 196px; box-shadow: 0 4px 16px rgba(0,0,0,0.82); align-items: center;">
-            <img id="p3d-hero-portrait" src="/assets/characters/portrait_thomas.png" alt="Retrato Héroe" style="width: 34px; height: 34px; border: 1.2px solid #d4af37; border-radius: 4px; object-fit: cover; object-position: center; background: #000; flex-shrink: 0; image-rendering: pixelated;" />
+        <!-- Left Column: Compact Hero Vitals + Collapsible Live Quest Tracker (Readable HD Typography) -->
+        <div id="p3d-hud-top-left" style="display: flex; flex-direction: column; gap: 6px; max-width: 286px; transition: opacity 0.35s ease; pointer-events: auto;">
+          <div style="display: flex; gap: 8px; background: rgba(12, 8, 22, 0.90); backdrop-filter: blur(5px); border: 1.3px solid rgba(212, 175, 55, 0.90); border-radius: 6px; padding: 6px 8px; min-width: 248px; box-shadow: 0 4px 16px rgba(0,0,0,0.82); align-items: center;">
+            <img id="p3d-hero-portrait" src="/assets/characters/portrait_thomas.png" alt="Retrato Héroe" style="width: 40px; height: 40px; border: 1.3px solid #d4af37; border-radius: 4px; object-fit: cover; object-position: center; background: #000; flex-shrink: 0; image-rendering: pixelated;" />
             <div style="flex: 1; min-width: 0;">
-              <div id="p3d-hero-title" style="font-size: 7.5px; font-weight: bold; letter-spacing: 0.5px; margin-bottom: 2px; color: #ffd700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                ✦ THOMAS — OAKHAVEN 3D ✦
+              <div id="p3d-hero-title" style="font-size: 11px; font-weight: bold; letter-spacing: 0.5px; margin-bottom: 3px; color: #ffd700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                ✦ THOMAS — OAKHAVEN ✦
               </div>
               <!-- Health Bar -->
-              <div style="display: flex; align-items: center; gap: 4px; font-size: 6.8px; font-family: monospace; color: #ffaaaa; margin-bottom: 2px;">
+              <div style="display: flex; align-items: center; gap: 5px; font-size: 10px; font-family: 'JetBrains Mono', monospace; color: #ffb3b3; margin-bottom: 3px;">
                 <span>HP</span>
-                <div style="flex: 1; height: 5px; background: #2b0c0c; border: 1px solid #7a2222; border-radius: 2px; overflow: hidden;">
-                  <div id="p3d-hp" style="width: 100%; height: 100%; background: #22cc44; transition: width 0.15s ease;"></div>
+                <div style="flex: 1; height: 6.5px; background: #2b0c0c; border: 1px solid #8a2828; border-radius: 2px; overflow: hidden;">
+                  <div id="p3d-hp" style="width: 100%; height: 100%; background: #25cc4c; transition: width 0.15s ease;"></div>
                 </div>
-                <span id="p3d-hp-text" style="flex-shrink: 0;">100/100</span>
+                <span id="p3d-hp-text" style="flex-shrink: 0; font-weight: bold;">100/100</span>
               </div>
               <!-- Posture / Guard Bar -->
-              <div style="display: flex; align-items: center; gap: 4px; font-size: 6.8px; font-family: monospace; color: #aaaaff; margin-bottom: 2px;">
+              <div style="display: flex; align-items: center; gap: 5px; font-size: 10px; font-family: 'JetBrains Mono', monospace; color: #b0c4ff; margin-bottom: 3px;">
                 <span>POS</span>
-                <div style="flex: 1; height: 3.5px; background: #0c142b; border: 1px solid #22447a; border-radius: 2px; overflow: hidden;">
-                  <div id="p3d-posture" style="width: 100%; height: 100%; background: #4488ff; transition: width 0.15s ease;"></div>
+                <div style="flex: 1; height: 4.5px; background: #0c142b; border: 1px solid #2b4f8a; border-radius: 2px; overflow: hidden;">
+                  <div id="p3d-posture" style="width: 100%; height: 100%; background: #4b8cff; transition: width 0.15s ease;"></div>
                 </div>
               </div>
               <!-- Weapon Status Badge -->
-              <div id="p3d-weapon-badge" style="font-size: 6.6px; font-family: monospace; color: #e2d4f0; background: rgba(35, 20, 50, 0.72); padding: 1px 4px; border-radius: 3px; border: 1px solid #5a3d78; pointer-events: auto; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+              <div id="p3d-weapon-badge" style="font-size: 10px; font-family: 'Inter', system-ui, sans-serif; color: #ece2fa; background: rgba(35, 20, 50, 0.78); padding: 2px 6px; border-radius: 3px; border: 1px solid #5a3d78; pointer-events: auto; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                 ⚔ ARMA: Espada Corta del Monaguillo
               </div>
             </div>
           </div>
 
           <!-- Live 20-Chapter 3D Campaign Quest Tracker (Click opens Compendium [N]) -->
-          <div id="p3d-quest-tracker" title="Haz clic para abrir el Compendio Canónico [N]" style="background: rgba(12, 8, 22, 0.84); backdrop-filter: blur(4px); border: 1px solid rgba(212, 175, 55, 0.65); border-left: 2.5px solid #d4af37; border-radius: 4px; padding: 4px 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.75); pointer-events: auto; cursor: pointer;">
-            <div style="display: flex; justify-content: space-between; align-items: center; gap: 4px; margin-bottom: 2px;">
-              <div id="p3d-quest-chapter" style="font-size: 6.8px; font-weight: bold; color: #ffd700; letter-spacing: 0.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+          <div id="p3d-quest-tracker" title="Haz clic para abrir el Compendio Canónico [N]" style="background: rgba(12, 8, 22, 0.88); backdrop-filter: blur(5px); border: 1px solid rgba(212, 175, 55, 0.72); border-left: 3px solid #d4af37; border-radius: 5px; padding: 6px 8px; box-shadow: 0 4px 14px rgba(0,0,0,0.78); pointer-events: auto; cursor: pointer;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 3px;">
+              <div id="p3d-quest-chapter" style="font-size: 10.5px; font-weight: bold; color: #ffd700; letter-spacing: 0.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                 📜 CAPÍTULO I · EL MONAGUILLO DE LAS SOMBRAS
               </div>
               <div style="display: flex; align-items: center; gap: 4px; flex-shrink: 0;">
-                <span id="p3d-quest-distance" style="font-family: monospace; font-size: 6.8px; color: #a3ffc7; font-weight: bold;">🧭 --</span>
-                <button id="btn-toggle-quest-collapse" title="Plegar/desplegar objetivo" style="background: transparent; color: #d4af37; border: none; padding: 0 2px; font-size: 8px; cursor: pointer; line-height: 1;">▾</button>
+                <span id="p3d-quest-distance" style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #a3ffc7; font-weight: bold;">🧭 --</span>
+                <button id="btn-toggle-quest-collapse" title="Plegar/desplegar objetivo" style="background: transparent; color: #d4af37; border: none; padding: 0 2px; font-size: 11px; cursor: pointer; line-height: 1;">▾</button>
               </div>
             </div>
-            <div style="width: 100%; height: 2.5px; background: #241736; border-radius: 2px; overflow: hidden; margin-bottom: 3px;">
+            <div style="width: 100%; height: 3px; background: #241736; border-radius: 2px; overflow: hidden; margin-bottom: 4px;">
               <div id="p3d-quest-progress-fill" style="width: 5%; height: 100%; background: linear-gradient(90deg, #b8860b, #ffd700); transition: width 0.3s ease;"></div>
             </div>
-            <div id="p3d-quest-objective" style="font-family: monospace; font-size: 6.5px; color: #e6dcf5; line-height: 1.28;">
-              🎯 Auxilia a Gedeón o Marta [E] en el Atrio de San Jude o conversa con Padre Cedric [E]
+            <div id="p3d-quest-objective" style="font-family: 'Inter', system-ui, sans-serif; font-size: 11px; color: #f2ebfc; line-height: 1.34;">
+              🎯 Auxilia a Gedeón o Marta [E] junto al atrio de San Jude o conversa con Padre Cedric [E]
             </div>
           </div>
 
           <!-- Dynamic Combo Chain & Perfect Dodge Counter Badge (Hidden when idle) -->
-          <div id="p3d-combat-flow-badge" style="display: none; background: rgba(14, 10, 28, 0.92); backdrop-filter: blur(4px); border: 1.2px solid #ffd700; border-radius: 4px; padding: 3px 7px; font-family: monospace; font-size: 6.8px; font-weight: bold; color: #ffd700; letter-spacing: 0.4px; box-shadow: 0 4px 14px rgba(0,0,0,0.85);">
+          <div id="p3d-combat-flow-badge" style="display: none; background: rgba(14, 10, 28, 0.94); backdrop-filter: blur(4px); border: 1.2px solid #ffd700; border-radius: 4px; padding: 4px 8px; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: bold; color: #ffd700; letter-spacing: 0.4px; box-shadow: 0 4px 14px rgba(0,0,0,0.85);">
             ⚔ COMBO 1/3 · TAJO DIAGONAL I
           </div>
         </div>
 
-        <!-- Right: Ultra-Compact 1-Row Action Bar + Collapsible Menu & Dev Drawers -->
-        <div id="p3d-hud-top-right" style="pointer-events: auto; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; transition: opacity 0.35s ease; z-index: 75;">
-          <!-- Compact Top-Right Pill Row (Always Clean & Unobtrusive) -->
-          <div style="display: flex; gap: 3px; align-items: center; background: rgba(12, 8, 22, 0.88); backdrop-filter: blur(5px); border: 1px solid rgba(212, 175, 55, 0.55); border-radius: 5px; padding: 3px 4px; box-shadow: 0 4px 16px rgba(0,0,0,0.8);">
-            <button id="btn-quick-balm" title="Usar Bálsamo Rápido [Q]" style="background: #14331e; color: #a3ffc7; border: 1px solid #2ecc71; padding: 3px 6px; border-radius: 3px; font-family: monospace; font-size: 7px; font-weight: bold; cursor: pointer;">
+        <!-- Right: Clean Player Action Bar (DEV hidden from normal UI; press [F9] for Developer Tools) -->
+        <div id="p3d-hud-top-right" style="pointer-events: auto; display: flex; flex-direction: column; gap: 5px; align-items: flex-end; transition: opacity 0.35s ease; z-index: 75;">
+          <div style="display: flex; gap: 5px; align-items: center; background: rgba(12, 8, 22, 0.90); backdrop-filter: blur(5px); border: 1px solid rgba(212, 175, 55, 0.62); border-radius: 5px; padding: 4px 6px; box-shadow: 0 4px 16px rgba(0,0,0,0.8);">
+            <button id="btn-quick-balm" title="Usar Bálsamo Rápido [Q]" style="background: #14331e; color: #a3ffc7; border: 1px solid #2ecc71; padding: 4px 8px; border-radius: 3px; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: bold; cursor: pointer;">
               🌿 [Q] (0)
             </button>
-            <button id="btn-toggle-compact-menu" title="Abrir/Cerrar Menú Compacto [X]" style="background: #26143a; color: #ffd700; border: 1px solid #d4af37; padding: 3px 7px; border-radius: 3px; font-family: 'Cinzel', serif; font-size: 7.2px; font-weight: bold; cursor: pointer;">
+            <button id="btn-toggle-compact-menu" title="Abrir/Cerrar Menú [X]" style="background: #26143a; color: #ffd700; border: 1px solid #d4af37; padding: 4px 9px; border-radius: 3px; font-family: 'Cinzel', serif; font-size: 10.5px; font-weight: bold; cursor: pointer;">
               ☰ [X] MENÚ
             </button>
-            <button id="btn-toggle-dev-drawer" title="Viaje Rápido de Actos y Atajos de Depuración" style="background: #161b26; color: #a9bdd9; border: 1px solid #4a5a75; padding: 3px 5px; border-radius: 3px; font-family: monospace; font-size: 7px; font-weight: bold; cursor: pointer;">
+            <button id="btn-toggle-dev-drawer" title="Herramientas de Desarrollo [F9]" style="display: ${this.isDeveloperModeVisible ? 'inline-block' : 'none'}; background: #161b26; color: #a9bdd9; border: 1px solid #4a5a75; padding: 4px 7px; border-radius: 3px; font-family: monospace; font-size: 10px; font-weight: bold; cursor: pointer;">
               🛠 DEV
             </button>
-            <button id="btn-toggle-minimal-hud" title="Modo HUD Mínimo / Inmersivo [Z]" style="background: #181124; color: #c9b8df; border: 1px solid #5a4375; padding: 3px 5px; border-radius: 3px; font-family: monospace; font-size: 7.2px; cursor: pointer;">
+            <button id="btn-toggle-minimal-hud" title="Modo HUD Inmersivo [Z]" style="background: #181124; color: #c9b8df; border: 1px solid #5a4375; padding: 4px 7px; border-radius: 3px; font-family: monospace; font-size: 10.5px; cursor: pointer;">
               👁️
             </button>
-            <button id="btn-return-2d" title="Volver al Menú Principal 2D" style="background: #2a1440; color: #ffd700; border: 1px solid #b8860b; padding: 3px 6px; border-radius: 3px; font-family: 'Cinzel', serif; font-size: 7px; font-weight: bold; cursor: pointer;">
+            <button id="btn-return-2d" title="Volver al Menú Principal 2D" style="background: #2a1440; color: #ffd700; border: 1px solid #b8860b; padding: 4px 8px; border-radius: 3px; font-family: 'Cinzel', serif; font-size: 10.5px; font-weight: bold; cursor: pointer;">
               ⮌ 2D
             </button>
           </div>
@@ -7082,8 +7110,8 @@ export class Oakhaven3DExperience {
                 📜 [N] Compendio
               </button>
             </div>
-            <button id="btn-toggle-designs" style="background: #38184c; color: #f3c6ff; border: 1px solid #cc66ff; padding: 4px 6px; border-radius: 3px; font-family: monospace; font-size: 7px; cursor: pointer; font-weight: bold; text-align: center;">
-              🎨 [V] DISEÑOS 3D & MODELOS .GLB
+            <button id="btn-toggle-designs" style="background: #38184c; color: #f3c6ff; border: 1px solid #cc66ff; padding: 4.5px 6px; border-radius: 3px; font-family: 'Inter', sans-serif; font-size: 10px; cursor: pointer; font-weight: bold; text-align: center;">
+              🎨 [V] GALERÍA DE ARTE CONCEPTUAL
             </button>
             <button id="btn-open-chronicle" style="background: #2f200e; color: #ffd700; border: 1px solid #d4af37; padding: 3.5px 6px; border-radius: 3px; font-family: monospace; font-size: 7px; cursor: pointer; font-weight: bold; text-align: center;">
               🏆 [ESC] PAUSA, CONTROLES & HAZAÑAS
@@ -7165,42 +7193,42 @@ export class Oakhaven3DExperience {
         </div>
       </div>
 
-      <!-- Center: Enemy 1 Target HUD (Sabueso de Ceniza) -->
-      <div id="p3d-enemy-hud" style="position: absolute; top: 8px; left: 50%; transform: translateX(-50%); background: rgba(20, 8, 8, 0.94); border: 1.2px solid #aa2222; border-radius: 4px; padding: 4px 10px; width: 170px; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.85);">
-        <div style="font-size: 7.5px; font-weight: bold; color: #ffaaaa; margin-bottom: 2px;">
-          ⚠ SABUESO DE CENIZA (PATRULLA) ⚠
+      <!-- Center: Enemy 1 Target HUD (Sabueso de Ceniza — Hidden until engaged or Locked-On!) -->
+      <div id="p3d-enemy-hud" style="position: absolute; top: 10px; left: 50%; transform: translateX(-50%); background: rgba(20, 8, 8, 0.94); border: 1.2px solid #aa2222; border-radius: 4px; padding: 5px 12px; width: 210px; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.85); display: none;">
+        <div style="font-size: 10px; font-weight: bold; color: #ffbbbb; margin-bottom: 3px;">
+          ⚔ SABUESO DE CENIZA
         </div>
-        <div style="width: 100%; height: 5px; background: #330b0b; border: 1px solid #881a1a; border-radius: 2px; overflow: hidden;">
+        <div style="width: 100%; height: 6px; background: #330b0b; border: 1px solid #881a1a; border-radius: 2px; overflow: hidden;">
           <div id="p3d-enemy-hp-fill" style="width: 100%; height: 100%; background: #dd2222; transition: width 0.1s ease;"></div>
         </div>
       </div>
 
-      <!-- Center: Enemy 2 Target HUD (Cultista del Incensario) -->
-      <div id="p3d-cultist-hud" style="position: absolute; top: 32px; left: 50%; transform: translateX(-50%); background: rgba(25, 12, 10, 0.94); border: 1.2px solid #e67e22; border-radius: 4px; padding: 4px 10px; width: 185px; text-align: center; box-shadow: 0 4px 15px rgba(230, 126, 34, 0.4); display: none;">
-        <div style="font-size: 7.5px; font-weight: bold; color: #ffd2aa; margin-bottom: 2px;">
-          ⚠ CULTISTA DEL INCENSARIO (PATRULLA) ⚠
+      <!-- Center: Enemy 2 Target HUD (Cultista del Incensario — Hidden until engaged or Locked-On!) -->
+      <div id="p3d-cultist-hud" style="position: absolute; top: 10px; left: 50%; transform: translateX(-50%); background: rgba(25, 12, 10, 0.94); border: 1.2px solid #e67e22; border-radius: 4px; padding: 5px 12px; width: 220px; text-align: center; box-shadow: 0 4px 15px rgba(230, 126, 34, 0.4); display: none;">
+        <div style="font-size: 10px; font-weight: bold; color: #ffd9b3; margin-bottom: 3px;">
+          ⚔ CULTISTA DEL INCENSARIO
         </div>
-        <div style="width: 100%; height: 5px; background: #331508; border: 1px solid #a04000; border-radius: 2px; overflow: hidden;">
+        <div style="width: 100%; height: 6px; background: #331508; border: 1px solid #a04000; border-radius: 2px; overflow: hidden;">
           <div id="p3d-cultist-hp-fill" style="width: 100%; height: 100%; background: #e67e22; transition: width 0.1s ease;"></div>
         </div>
       </div>
 
-      <!-- Center: Enemy 3 Target HUD (Flagelante con Cadena) -->
-      <div id="p3d-zealot-hud" style="position: absolute; top: 52px; left: 50%; transform: translateX(-50%); background: rgba(30, 10, 14, 0.94); border: 1.2px solid #c0392b; border-radius: 4px; padding: 4px 10px; width: 195px; text-align: center; box-shadow: 0 4px 15px rgba(192, 57, 43, 0.5); display: none;">
-        <div style="font-size: 7.5px; font-weight: bold; color: #ff9999; margin-bottom: 2px;">
-          ⚠ FLAGELANTE CON CADENA (PATRULLA) ⚠
+      <!-- Center: Enemy 3 Target HUD (Flagelante con Cadena — Hidden until engaged or Locked-On!) -->
+      <div id="p3d-zealot-hud" style="position: absolute; top: 10px; left: 50%; transform: translateX(-50%); background: rgba(30, 10, 14, 0.94); border: 1.2px solid #c0392b; border-radius: 4px; padding: 5px 12px; width: 225px; text-align: center; box-shadow: 0 4px 15px rgba(192, 57, 43, 0.5); display: none;">
+        <div style="font-size: 10px; font-weight: bold; color: #ffb3b3; margin-bottom: 3px;">
+          ⚔ FLAGELANTE CON CADENA
         </div>
-        <div style="width: 100%; height: 5px; background: #330b10; border: 1px solid #8b1824; border-radius: 2px; overflow: hidden;">
+        <div style="width: 100%; height: 6px; background: #330b10; border: 1px solid #8b1824; border-radius: 2px; overflow: hidden;">
           <div id="p3d-zealot-hp-fill" style="width: 100%; height: 100%; background: #c0392b; transition: width 0.1s ease;"></div>
         </div>
       </div>
 
-      <!-- Center: Enemy 4 Target HUD (Penitente de la Cripta) -->
-      <div id="p3d-skeleton-hud" style="position: absolute; top: 74px; left: 50%; transform: translateX(-50%); background: rgba(10, 24, 28, 0.94); border: 1.2px solid #00e5ff; border-radius: 4px; padding: 4px 10px; width: 200px; text-align: center; box-shadow: 0 4px 15px rgba(0, 229, 255, 0.45); display: none;">
-        <div style="font-size: 7.5px; font-weight: bold; color: #a3f7ff; margin-bottom: 2px;">
-          ⚠ PENITENTE DE LA CRIPTA (GUARDIÁN) ⚠
+      <!-- Center: Enemy 4 Target HUD (Penitente de la Cripta — Hidden until engaged or Locked-On!) -->
+      <div id="p3d-skeleton-hud" style="position: absolute; top: 10px; left: 50%; transform: translateX(-50%); background: rgba(10, 24, 28, 0.94); border: 1.2px solid #00e5ff; border-radius: 4px; padding: 5px 12px; width: 225px; text-align: center; box-shadow: 0 4px 15px rgba(0, 229, 255, 0.45); display: none;">
+        <div style="font-size: 10px; font-weight: bold; color: #b8f9ff; margin-bottom: 3px;">
+          ⚔ PENITENTE DE LA CRIPTA
         </div>
-        <div style="width: 100%; height: 5px; background: #081d22; border: 1px solid #008899; border-radius: 2px; overflow: hidden;">
+        <div style="width: 100%; height: 6px; background: #081d22; border: 1px solid #008899; border-radius: 2px; overflow: hidden;">
           <div id="p3d-skeleton-hp-fill" style="width: 100%; height: 100%; background: #00e5ff; transition: width 0.1s ease;"></div>
         </div>
       </div>
@@ -7434,19 +7462,19 @@ export class Oakhaven3DExperience {
             </div>
           </div>
           <div style="display: flex; gap: 6px; align-items: center;">
-            <button id="btn-toggle-visual-style" style="background: #143822; color: #a3ffc7; border: 1px solid #2ecc71; border-radius: 3px; padding: 3px 8px; font-family: monospace; font-size: 7.5px; cursor: pointer; font-weight: bold;">🧊 HÉROES RIG 3D + DISEÑOS: ACTIVO</button>
-            <button id="p3d-designs-close" style="background: #2a1440; color: #ffaaaa; border: 1px solid #7a2222; border-radius: 3px; padding: 2px 8px; font-size: 8px; cursor: pointer; font-weight: bold;">[X] CERRAR</button>
+            <button id="btn-toggle-visual-style" style="display: ${this.isDeveloperModeVisible ? 'inline-block' : 'none'}; background: #2a1440; color: #f3c6ff; border: 1px solid #cc66ff; border-radius: 3px; padding: 4px 8px; font-family: monospace; font-size: 9px; cursor: pointer; font-weight: bold;">✨ HÉROES SPRITES HD-2D: ACTIVO</button>
+            <button id="p3d-designs-close" style="background: #2a1440; color: #ffaaaa; border: 1px solid #7a2222; border-radius: 3px; padding: 3px 10px; font-size: 9.5px; cursor: pointer; font-weight: bold;">[X] CERRAR</button>
           </div>
         </div>
-        <!-- Camino B: Live GLB / GLTF 3D Model Loader & Hot-Swap Bar -->
-        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; background: rgba(24, 15, 38, 0.92); border: 1px solid #d4af37; border-radius: 4px; padding: 5px 9px; margin-bottom: 8px;">
+        <!-- Camino B: Live GLB / GLTF 3D Model Loader (Developer Mode [F9] only — separated from Reference Concept Gallery!) -->
+        <div id="p3d-glb-dev-bar" style="display: ${this.isDeveloperModeVisible ? 'flex' : 'none'}; justify-content: space-between; align-items: center; gap: 8px; background: rgba(24, 15, 38, 0.92); border: 1px solid #d4af37; border-radius: 4px; padding: 5px 9px; margin-bottom: 8px;">
           <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-            <span style="font-family: monospace; font-size: 7.5px; color: #ffd700; font-weight: bold;">📦 MODELO 3D (.GLB):</span>
-            <select id="p3d-glb-slot-select" style="background: #12091c; color: #f3c6ff; border: 1px solid #8e44ad; border-radius: 3px; padding: 2px 6px; font-family: monospace; font-size: 7.5px;"></select>
-            <button id="btn-upload-glb" style="background: #2b1d3d; color: #ffd700; border: 1px solid #d4af37; border-radius: 3px; padding: 2.5px 8px; font-family: monospace; font-size: 7.5px; font-weight: bold; cursor: pointer;">📂 CARGAR ARCHIVO .GLB</button>
+            <span style="font-family: monospace; font-size: 8.5px; color: #ffd700; font-weight: bold;">📦 DEV MODELO 3D (.GLB):</span>
+            <select id="p3d-glb-slot-select" style="background: #12091c; color: #f3c6ff; border: 1px solid #8e44ad; border-radius: 3px; padding: 2px 6px; font-family: monospace; font-size: 8.5px;"></select>
+            <button id="btn-upload-glb" style="background: #2b1d3d; color: #ffd700; border: 1px solid #d4af37; border-radius: 3px; padding: 2.5px 8px; font-family: monospace; font-size: 8.5px; font-weight: bold; cursor: pointer;">📂 CARGAR ARCHIVO .GLB</button>
             <input type="file" id="p3d-glb-file-input" accept=".glb,.gltf" style="display: none;" />
           </div>
-          <div id="p3d-glb-status" style="font-family: monospace; font-size: 7px; color: #a3ffc7;">
+          <div id="p3d-glb-status" style="font-family: monospace; font-size: 8px; color: #a3ffc7;">
             Auto-detecta public/assets/models/*.glb
           </div>
         </div>
@@ -7455,14 +7483,14 @@ export class Oakhaven3DExperience {
         </div>
       </div>
 
-      <!-- Compact Tactical Parchment Compass & Sub-Sector Banner -->
-      <div id="p3d-sector-compass" style="position: absolute; bottom: 64px; left: 50%; transform: translateX(-50%); max-width: 560px; background: rgba(14, 9, 24, 0.86); backdrop-filter: blur(4px); border: 1px solid rgba(212, 175, 55, 0.72); border-radius: 4px; padding: 3px 10px; display: flex; align-items: center; gap: 8px; box-shadow: 0 4px 14px rgba(0,0,0,0.8); pointer-events: none; z-index: 40; transition: bottom 0.3s ease, opacity 0.35s ease;">
-        <div id="p3d-sector-name" style="font-size: 7px; font-weight: bold; color: #ffd700; letter-spacing: 0.4px; white-space: nowrap;">
-          📍 ATRIO DE SAN JUDE (CAP. I — ALBA DE NIEBLA)
+      <!-- Compact Tactical Parchment Compass & Sub-Sector Banner (Readable & Unified with Active Chapter) -->
+      <div id="p3d-sector-compass" style="position: absolute; bottom: 68px; left: 50%; transform: translateX(-50%); max-width: 660px; background: rgba(14, 9, 24, 0.90); backdrop-filter: blur(5px); border: 1px solid rgba(212, 175, 55, 0.78); border-radius: 5px; padding: 4px 12px; display: flex; align-items: center; gap: 10px; box-shadow: 0 4px 14px rgba(0,0,0,0.82); pointer-events: none; z-index: 40; transition: bottom 0.3s ease, opacity 0.35s ease;">
+        <div id="p3d-sector-name" style="font-size: 10.5px; font-weight: bold; color: #ffd700; letter-spacing: 0.4px; white-space: nowrap;">
+          ❖ ATRIO DE SAN JUDE · CAPÍTULO I
         </div>
-        <div style="width: 1px; height: 10px; background: #5a3d78; flex-shrink: 0;"></div>
-        <div id="p3d-shalem-guide" style="font-family: monospace; font-size: 6.8px; color: #a3ffc7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-          🐈‍⬛ Shalem guía → Sube a la Colina del Viejo Roble [Este +2.2m] o pulsa [Y]
+        <div style="width: 1px; height: 12px; background: #5a3d78; flex-shrink: 0;"></div>
+        <div id="p3d-shalem-guide" style="font-family: 'Inter', system-ui, sans-serif; font-size: 10.5px; color: #a3ffc7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+          ✦ Auxilia a los enfermos junto al atrio o sigue los faroles del sendero oriental hacia el Viejo Roble
         </div>
       </div>
 
@@ -7489,13 +7517,13 @@ export class Oakhaven3DExperience {
         </div>
       </div>
 
-      <!-- Dialogue Toast (Bottom Center, Auto-Fading + Dismissible) -->
-      <div id="p3d-dialogue-toast-container" style="position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; background: rgba(12, 8, 22, 0.93); backdrop-filter: blur(5px); border: 1.1px solid #d4af37; border-radius: 4px; padding: 4px 10px; max-width: 530px; width: 82%; box-shadow: 0 6px 22px rgba(0,0,0,0.88); transition: opacity 0.35s ease, transform 0.35s ease; pointer-events: auto;">
-        <img id="p3d-dialogue-portrait" src="/assets/characters/portrait_shalem.png" alt="Retrato Hablante" style="width: 30px; height: 30px; border: 1.1px solid #d4af37; border-radius: 4px; object-fit: cover; object-position: center; flex-shrink: 0; image-rendering: pixelated;" />
-        <div id="p3d-dialogue-toast" style="font-size: 7.6px; color: #e6dcfa; line-height: 1.32; flex: 1;">
-          <span style="color: #ffd700; font-weight: bold;">Shalem:</span> «¡Alba en Oakhaven! Sube al este hacia la <span style="color:#b8ff99;">Colina del Viejo Roble [Y]</span> para entregarle el pájaro de sauce a Elowen, o pulsa <span style="color:#ffaa88;">[F]</span> para iniciar el asedio nocturno.»
+      <!-- Dialogue Toast (Bottom Center, Auto-Fading + Dismissible, Readable Typography) -->
+      <div id="p3d-dialogue-toast-container" style="position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; background: rgba(12, 8, 22, 0.94); backdrop-filter: blur(5px); border: 1.2px solid #d4af37; border-radius: 5px; padding: 6px 12px; max-width: 600px; width: 84%; box-shadow: 0 6px 22px rgba(0,0,0,0.88); transition: opacity 0.35s ease, transform 0.35s ease; pointer-events: auto;">
+        <img id="p3d-dialogue-portrait" src="/assets/characters/portrait_shalem.png" alt="Retrato Hablante" style="width: 36px; height: 36px; border: 1.2px solid #d4af37; border-radius: 4px; object-fit: cover; object-position: center; flex-shrink: 0; image-rendering: pixelated;" />
+        <div id="p3d-dialogue-toast" style="font-family: 'Inter', Georgia, sans-serif; font-size: 11px; color: #efe6fc; line-height: 1.38; flex: 1;">
+          <span style="color: #ffd700; font-weight: bold;">Shalem:</span> «Alba de niebla en Oakhaven. Auxilia a los enfermos junto al atrio <span style="color:#b8ff99;">[E]</span> y sigue los faroles del sendero oriental hacia el <span style="color:#ffe499;">Viejo Roble</span> para ver a Elowen.»
         </div>
-        <button id="p3d-toast-close" title="Ocultar aviso" style="background: transparent; color: #a896bf; border: none; padding: 0 3px; font-size: 10px; cursor: pointer; flex-shrink: 0; line-height: 1;">×</button>
+        <button id="p3d-toast-close" title="Ocultar aviso" style="background: transparent; color: #c4b0dc; border: none; padding: 0 4px; font-size: 14px; cursor: pointer; flex-shrink: 0; line-height: 1;">×</button>
       </div>
 
       <!-- Dynamic Screen Post-FX Overlays -->
@@ -7510,20 +7538,23 @@ export class Oakhaven3DExperience {
       </div>
 
       <!-- Bottom Controls Bar -->
-      <div id="p3d-controls-bar" style="position: absolute; bottom: 3px; left: 50%; transform: translateX(-50%); max-width: 96%; background: rgba(8, 4, 14, 0.86); border: 1px solid rgba(90, 61, 120, 0.55); border-radius: 3px; padding: 2px 8px; font-family: monospace; font-size: 6.6px; color: #c5b4db; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: opacity 0.35s ease;">
-        WASD: Mover | J/K: Combo/Pesado | L: Parry | Espacio: Esquiva | E: Interactuar | T: Lanzar | R: Fijar | TAB: Héroe | X: Menú | ESC: Pausa
+      <div id="p3d-controls-bar" style="position: absolute; bottom: 3px; left: 50%; transform: translateX(-50%); max-width: 96%; background: rgba(8, 4, 14, 0.88); border: 1px solid rgba(90, 61, 120, 0.58); border-radius: 4px; padding: 3px 10px; font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #d5c7eb; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: opacity 0.35s ease;">
+        WASD: Mover · J/K: Ataque/Pesado · L: Parry · Espacio: Esquiva · E: Interactuar · R: Fijar · TAB: Héroe · X: Menú · ESC: Pausa
       </div>
 
       <!-- Golden Non-Blocking Canonical Achievement Unlock Toast -->
-      <div id="p3d-achievement-toast" style="position: absolute; top: 42px; right: 10px; max-width: 225px; background: linear-gradient(135deg, rgba(36, 22, 10, 0.96), rgba(18, 10, 28, 0.96)); border: 1.4px solid #ffd700; border-radius: 5px; padding: 6px 9px; box-shadow: 0 8px 26px rgba(0,0,0,0.92); pointer-events: none; opacity: 0; transform: translateY(-8px); transition: opacity 0.35s ease, transform 0.35s ease; z-index: 82;">
-        <div style="font-family: monospace; font-size: 6.2px; color: #88ffaa; letter-spacing: 0.9px; margin-bottom: 1px;">✦ HAZAÑA CANÓNICA DESBLOQUEADA ✦</div>
-        <div id="p3d-ach-title" style="font-size: 8px; font-weight: bold; color: #ffd700; margin-bottom: 1px;">🏆 HAZAÑA</div>
-        <div id="p3d-ach-desc" style="font-family: monospace; font-size: 6.4px; color: #e8dcf5; line-height: 1.25;"></div>
+      <div id="p3d-achievement-toast" style="position: absolute; top: 46px; right: 10px; max-width: 245px; background: linear-gradient(135deg, rgba(36, 22, 10, 0.96), rgba(18, 10, 28, 0.96)); border: 1.4px solid #ffd700; border-radius: 5px; padding: 7px 10px; box-shadow: 0 8px 26px rgba(0,0,0,0.92); pointer-events: none; opacity: 0; transform: translateY(-8px); transition: opacity 0.35s ease, transform 0.35s ease; z-index: 82;">
+        <div style="font-family: monospace; font-size: 8.5px; color: #88ffaa; letter-spacing: 0.8px; margin-bottom: 2px;">✦ HAZAÑA CANÓNICA DESBLOQUEADA ✦</div>
+        <div id="p3d-ach-title" style="font-size: 10.5px; font-weight: bold; color: #ffd700; margin-bottom: 2px;">🏆 HAZAÑA</div>
+        <div id="p3d-ach-desc" style="font-family: 'Inter', sans-serif; font-size: 9.5px; color: #e8dcf5; line-height: 1.3;"></div>
       </div>
 
-      <!-- Tactical Circular Mini-Radar (Bottom Right) -->
-      <div id="p3d-minimap-wrap" title="Radar Táctico: Verde=Héroe · Oro=Objetivo · Cian=Aliado · Rojo=Enemigo" style="position: absolute; bottom: 24px; right: 10px; width: 66px; height: 66px; pointer-events: none; z-index: 42; transition: opacity 0.35s ease;">
-        <canvas id="p3d-minimap-canvas" width="66" height="66" style="width: 66px; height: 66px; display: block;"></canvas>
+      <!-- Tactical Circular Mini-Radar + Symbol Legend (Bottom Right) -->
+      <div id="p3d-minimap-wrap" title="Radar Táctico: Verde=Tú · Rombo Oro=Destino · Cian=Aliado · Rojo=Enemigo" style="position: absolute; bottom: 26px; right: 10px; display: flex; flex-direction: column; align-items: center; gap: 3px; pointer-events: none; z-index: 42; transition: opacity 0.35s ease;">
+        <canvas id="p3d-minimap-canvas" width="76" height="76" style="width: 76px; height: 76px; display: block;"></canvas>
+        <div style="background: rgba(10, 6, 18, 0.88); border: 1px solid rgba(212, 175, 55, 0.55); border-radius: 3px; padding: 1.5px 6px; font-family: 'JetBrains Mono', monospace; font-size: 8.5px; color: #e6dcf5; white-space: nowrap;">
+          <span style="color:#44ff99;">▲</span>Tú <span style="color:#ffd700;">◆</span>Destino <span style="color:#ff5544;">●</span>Rival
+        </div>
       </div>
 
       <!-- Gothic Pause Menu, Interactive Controls, Settings & Chronicle Achievements Modal ([ESC]) -->
@@ -8362,7 +8393,29 @@ export class Oakhaven3DExperience {
     const key = e.key.toLowerCase();
     const context = this.getInputContext();
 
-    // Universal: Audio toggle with [M] (single-pulse)
+    // Universal: Audio toggle with [M] (single-pulse) & Hidden Developer Tools toggle with [F9]
+    if (e.key === 'F9') {
+      if (!e.repeat) {
+        e.preventDefault();
+        this.isDeveloperModeVisible = !this.isDeveloperModeVisible;
+        const btnDev = this.uiOverlay?.querySelector('#btn-toggle-dev-drawer') as HTMLButtonElement | null;
+        const glbBar = this.uiOverlay?.querySelector('#p3d-glb-dev-bar') as HTMLDivElement | null;
+        const btnVis = this.uiOverlay?.querySelector('#btn-toggle-visual-style') as HTMLButtonElement | null;
+        if (btnDev) btnDev.style.display = this.isDeveloperModeVisible ? 'inline-block' : 'none';
+        if (glbBar) glbBar.style.display = this.isDeveloperModeVisible ? 'flex' : 'none';
+        if (btnVis) btnVis.style.display = this.isDeveloperModeVisible ? 'inline-block' : 'none';
+        if (!this.isDeveloperModeVisible && this.hudCompactController.state.activeDrawer === 'dev') {
+          this.hudCompactController.closeDrawers();
+          this.syncCompactHudUI();
+        }
+        this.spawnFloatingText(
+          this.playerGroup.position,
+          this.isDeveloperModeVisible ? '🛠 Modo Desarrollador [F9]: Visible' : '🛠 Modo Desarrollador [F9]: Oculto',
+          '#a3ffc7'
+        );
+      }
+      return;
+    }
     if (key === 'm') {
       if (!e.repeat) this.toggleAudio();
       return;
@@ -11192,14 +11245,27 @@ export class Oakhaven3DExperience {
     if (!this.hasDeliveredBirdOnOakHill) {
       this.hasDeliveredBirdOnOakHill = true;
       this.progression.addExp(50);
-      this.unlockAndAdvanceCanonChapter(2, false);
+      const siegeAlreadyActive = this.oakhavenNarrativePhase === 'MIDNIGHT_SIEGE';
+      this.canonChapterManager.unlockChapter(2);
+      if (!siegeAlreadyActive) {
+        this.unlockAndAdvanceCanonChapter(2, false);
+      }
       this.spawnFloatingText(this.playerGroup.position, '🕊️ ¡PÁJARO DE SAUCE ENTREGADO A ELOWEN! (+50 EXP)', '#ffd700');
-      this.triggerOakhavenMidnightSiege();
-      this.showDialogueModal(
-        '🕊️ CAPÍTULO II: EL PÁJARO DE MADERA EN LA COLINA DEL VIEJO ROBLE 🕊️',
-        '«Bajo las hojas doradas del Viejo Roble, entregas a Elowen el pequeño pájaro tallado en madera de sauce. Sus dedos rozan tu muñeca sin temor al Sello de Ceniza: "No tiene jaula, Thomas... como nosotros algún día." En ese instante, el cielo se oscurece: ¡cuernos de bronce retumban en el valle y cien antorchas blancas de Madre Morwenna irrumpen en la Plaza de la Gran Pira!»',
-        '✦ CAPÍTULO II COMPLETADO (+50 EXP) • COMIENZA EL CAPÍTULO III: LA MARCHA DE LAS ANTORCHAS BLANCAS ✦'
-      );
+
+      if (!siegeAlreadyActive) {
+        this.triggerOakhavenMidnightSiege();
+        this.showDialogueModal(
+          '🕊️ CAPÍTULO II: EL PÁJARO DE MADERA EN LA COLINA DEL VIEJO ROBLE 🕊️',
+          '«Bajo las hojas doradas del Viejo Roble, entregas a Elowen el pequeño pájaro tallado en madera de sauce. Sus dedos rozan tu muñeca sin temor al Sello de Ceniza: "No tiene jaula, Thomas... como nosotros algún día." En ese instante, el cielo se oscurece: ¡cuernos de bronce retumban en el valle y cien antorchas blancas de Madre Morwenna irrumpen en la Plaza de la Gran Pira!»',
+          '✦ CAPÍTULO II COMPLETADO (+50 EXP) • COMIENZA EL CAPÍTULO III: LA MARCHA DE LAS ANTORCHAS BLANCAS ✦'
+        );
+      } else {
+        this.showDialogueModal(
+          '🕊️ EL PÁJARO DE MADERA — PROMESA BAJO EL ASEDIO 🕊️',
+          '«Entre el resplandor de las antorchas que ya cercan Oakhaven, entregas a Elowen el pequeño pájaro tallado en madera de sauce junto a su refugio. Sus dedos rozan tu muñeca con emoción: "Aun con las piras encendidas no olvidaste nuestra promesa del Viejo Roble, Thomas... Llévate mi bendición y detén el Crisol de Morwenna."»',
+          '✦ RECUERDO DE ELOWEN GUARDADO (+50 EXP & +35 SALUD) • CONTINÚA LA DEFENSA DE OAKHAVEN ✦'
+        );
+      }
       this.updateHUD();
       return;
     }
@@ -12771,6 +12837,8 @@ export class Oakhaven3DExperience {
     if (this.isLockOnActive) {
       this.isLockOnActive = false;
       this.lockedTargetGroup = undefined;
+      // Preserve current camera orientation smoothly instead of snapping back to yaw 0!
+      this.targetCameraYaw = this.cameraYaw;
       if (this.lockOnRingMesh) this.lockOnRingMesh.visible = false;
       if (btnLock) {
         btnLock.innerText = '🎯 [R] LOCK-ON: LIBRE';
@@ -12875,87 +12943,86 @@ export class Oakhaven3DExperience {
   private updateSectorCompassAndShalemGuide(delta: number): void {
     const area = this.dungeonAreaManager.currentArea;
     const pPos = this.playerGroup.position;
-    let sectorLabel = '📍 ATRIO DE SAN JUDE (CAP. I — ALBA DE NIEBLA)';
-    let guideLabel = '🐈‍⬛ Shalem guía → Sube a la Colina del Viejo Roble [Este +2.2m] o pulsa [Y]';
+    const activeChapterBadge = this.activeCampaignObjective?.romanLabel || 'CAPÍTULO I';
+    let placeName = 'ATRIO DE SAN JUDE';
+    let guideLabel = '✦ Auxilia a los enfermos junto al atrio o sigue los faroles hacia el Viejo Roble';
     let shalemTargetPos: THREE.Vector3 | undefined;
 
     if (area === 'surface') {
       if (this.oakhavenNarrativePhase === 'FIRST_DAWN_EPILOGUE') {
-        sectorLabel = `🌅 EPÍLOGO: COLINA DEL VIEJO ROBLE (+${pPos.y.toFixed(1)}m — PRIMER AMANECER)`;
-        guideLabel = '🐾 Shalem ronronea en paz bajo el Viejo Roble • 20/20 Capítulos Completos [N]';
+        placeName = 'COLINA DEL VIEJO ROBLE · PRIMER AMANECER';
+        guideLabel = '✦ Shalem descansa en paz bajo el Viejo Roble · 20/20 Capítulos Completos [N]';
         shalemTargetPos = new THREE.Vector3(9.5, 2.2, 4.5);
       } else if (pPos.x > 4.6 && pPos.z >= 0.4 && pPos.z <= 9.6) {
-        sectorLabel = `📍 COLINA DEL VIEJO ROBLE (+${pPos.y.toFixed(1)}m — CAP. II)`;
+        placeName = 'COLINA DEL VIEJO ROBLE';
         guideLabel = !this.hasDeliveredBirdOnOakHill
-          ? '🐈‍⬛ Shalem guía → Entrega el Pájaro de Sauce a Elowen [E] junto al Viejo Roble'
-          : '🐈‍⬛ Shalem guía → Desciende a la Calle Mayor para enfrentar a Madre Morwenna';
+          ? '✦ Acércate a Elowen [E] bajo las ramas del Viejo Roble'
+          : '✦ Regresa por los peldaños de piedra hacia la Calle Mayor';
         shalemTargetPos = new THREE.Vector3(8.2, 2.15, 3.8);
       } else if (pPos.z >= 0.5) {
-        sectorLabel = this.oakhavenNarrativePhase === 'DAWN_CALM'
-          ? '📍 ATRIO DE SAN JUDE (CAP. I — ALBA DE NIEBLA)'
-          : '📍 ATRIO DE SAN JUDE (CAP. III — BAJO ASEDIO)';
+        placeName = 'ATRIO DE SAN JUDE';
         guideLabel = !this.hasDeliveredBirdOnOakHill
-          ? '🐈‍⬛ Shalem guía → Auxilia a los enfermos [E] y sube a la Colina del Viejo Roble [Este / Y]'
-          : '🐈‍⬛ Shalem guía → Avanza al norte hacia la Plaza de la Gran Pira (Z = -22)';
+          ? '✦ Sigue la hilera de faroles al este del atrio para subir al Viejo Roble'
+          : (!this.hasVisitedApothecary3D && this.oakhavenNarrativePhase === 'MIDNIGHT_SIEGE'
+            ? '✦ Prepara un Bálsamo de la Doncella en el caldero de Elowen [B] junto al atrio'
+            : '✦ Sigue las farolas de la Calle Mayor hacia la Plaza de la Gran Pira');
         shalemTargetPos = !this.hasDeliveredBirdOnOakHill
           ? new THREE.Vector3(4.2, 0.1, 4.8)
           : new THREE.Vector3(2.8, 0, 1.2);
       } else if (pPos.z > -23.5) {
-        sectorLabel = '📍 CALLE MAYOR & PLAZA DE LA GRAN PIRA (CAP. III)';
+        placeName = 'CALLE MAYOR Y PLAZA DE LA PIRA';
         guideLabel = this.morwennaState !== 'DEAD'
-          ? '🐈‍⬛ Shalem guía → Derrota a Madre Morwenna en la Gran Pira (Usa [R] Lock-On)'
-          : '🐈‍⬛ Shalem guía → Cruza la Verja del Cementerio abierta al norte (Z = -24)';
+          ? '✦ Usa [R] para fijar objetivo y atento al destello rojo antes de esquivar [Espacio] o hacer Parry [L]'
+          : '✦ Cruza la verja abierta del cementerio al fondo de la plaza';
         shalemTargetPos = new THREE.Vector3(3.2, 0, -6.5);
       } else {
-        sectorLabel = '📍 CEMENTERIO ANTIGUO DE OAKHAVEN (CAP. III–IV)';
-        guideLabel = '🐈‍⬛ Shalem guía → Desciende al Mausoleo de las Criptas de San Jude (Z = -44)';
+        placeName = 'CEMENTERIO ANTIGUO DE OAKHAVEN';
+        guideLabel = '✦ Sigue el sendero entre lápidas hasta la escalinata del Mausoleo [E]';
         shalemTargetPos = new THREE.Vector3(2.2, 0, -28.0);
       }
     } else if (area === 'crypts_interior') {
-      sectorLabel = '📍 CRIPTAS SUBTERRÁNEAS DE SAN JUDE (CAP. IV)';
+      placeName = 'CRIPTAS DE SAN JUDE';
       guideLabel = !this.inquisitorEncounter.isDefeated
-        ? '🐈‍⬛ Shalem guía → Esquiva las trampas y derrota al Inquisidor Caído (Z = -102)'
-        : '🐈‍⬛ Shalem guía → Cruza el Portal Consagrado hacia el Bosque del Sauce Negro [E]';
+        ? '✦ Avanza con cuidado sobre las losas de bronce y derrota al Inquisidor Caído'
+        : '✦ Cruza el portal consagrado al fondo del altar hacia el Bosque del Sauce Negro [E]';
     } else if (area === 'black_willow_forest') {
-      sectorLabel = '📍 BOSQUE DEL SAUCE NEGRO (CAP. V–VI)';
+      placeName = 'BOSQUE DEL SAUCE NEGRO';
       guideLabel = !this.rootProwlerEncounter.isDefeated
-        ? '🐈‍⬛ Shalem guía → Usa fuego contra el Acechador de Raíces y reclama el Colmillo [E]'
-        : '🐈‍⬛ Shalem guía → Asciende por el sendero norte al Campanario del Sur (Acto II) [E]';
+        ? '✦ El Acechador de Raíces teme al fuego; derrótalo y reclama el Colmillo en el altar [E]'
+        : '✦ Asciende por el arco del sendero norte hacia el Campanario del Sur [E]';
     } else if (area === 'belltower_summit') {
-      sectorLabel = pPos.y > 0.4
-        ? `📍 CELDA DE SAL ELEVADA (+${pPos.y.toFixed(1)}m — CAP. VII–IX)`
-        : '📍 CAMPANARIO DEL SUR & GRANERO QUEMADO (ACTO II — CAP. VII–IX)';
+      placeName = pPos.y > 0.4 ? 'TERRAZA DE LA CELDA DE SAL' : 'CAMPANARIO Y GRANERO QUEMADO';
       guideLabel = !this.hasInspectedBurnedBarn
-        ? '🐈‍⬛ Shalem guía → Inspecciona la Losa del Granero Quemado [E] al sureste y sube por la rampa oeste (+2.8m)'
+        ? '✦ Examina la losa tiznada del granero [E] y luego sube por la escalera del muro oeste'
         : (!this.crucibleGuardianEncounter.isDefeated
-          ? '🐈‍⬛ Consejo Táctico → Lanza tu espada [T] al Gran Crisol para derramar bronce sobre el Guardián'
-          : '🐈‍⬛ Shalem guía → Avanza al norte del Crisol hacia el Gran Puente de Piedra (Acto III) [E]');
+          ? '✦ Lanza tu espada [T] al engranaje del Crisol para exponer al Guardián de Bronce'
+          : '✦ Avanza tras el Gran Crisol para marchar hacia el Gran Puente de Piedra [E]');
     } else if (area === 'great_stone_bridge') {
-      sectorLabel = '📍 GRAN PUENTE DE PIEDRA — BARANDILLAS ROTAS (ACTO III — CAP. X–XIII)';
+      placeName = 'GRAN PUENTE DE PIEDRA';
       guideLabel = !this.hasFreedRefugees
-        ? '🐈‍⬛ Consejo Táctico → Empuja guardias al río por las brechas [K] y libera a Martín y Tobías [E]'
+        ? '✦ Empuja guardias por las barandillas rotas [K] y abre la carreta de Martín y Tobías [E]'
         : (!this.captainVaneEncounter.isDefeated
-          ? '🐈‍⬛ Aliados Activos → Martín y Tobías flanquean a Vane; fija objetivo [R] y golpea su flanco abierto'
-          : '🐈‍⬛ Shalem guía → Cruza el Portón hacia Londinium — La Ciudadela Dorada (Acto IV) [E]');
+          ? '✦ Martín y Tobías distraen su frente; fija objetivo [R] y rompe su escudo con [K]'
+          : '✦ Cruza el portón norte del viaducto hacia la Ciudadela de Londinium [E]');
     } else if (area === 'londinium_citadel') {
-      sectorLabel = `📍 LONDINIUM — CIUDADELA DORADA (BRASEROS: ${this.destroyedNarcoticBraziersCount}/3 | ESPEJOS: ${this.shatteredGuiltMirrors}/3)`;
+      placeName = `CIUDADELA DE LONDINIUM (${this.shatteredGuiltMirrors}/3 ESPEJOS)`;
       guideLabel = this.destroyedNarcoticBraziersCount < 3
-        ? '🐈‍⬛ Consejo Táctico → Destruye los 3 Braseros Narcóticos [J]/[K] para despertar ciudadanos y debilitar a Malphas'
+        ? `✦ Rompe los braseros de incienso dorado [J/K] (${this.destroyedNarcoticBraziersCount}/3) para debilitar a Malphas`
         : (!this.hasClearedMirrorGallery
-          ? `🐈‍⬛ Salón de Espejos → Quiebra los 3 Espejos de Culpa [E] (${this.shatteredGuiltMirrors}/3) antes de desafiar a Malphas`
+          ? `✦ Quiebra los Espejos de la Culpa [E] (${this.shatteredGuiltMirrors}/3) en la galería lateral`
           : (!this.rexMalphasEncounter.isDefeated
-            ? '🐈‍⬛ Consejo Táctico → Desata la Sinergia Tri-Héroe [E] contra Rex Malphas (+45% daño sin incienso)'
-            : '🐈‍⬛ Shalem guía → Desciende desde el Trono Astral a la Catedral Invertida (Acto V) [E]'));
+            ? '✦ Desata la Sinergia Tri-Héroe [E] frente al Trono Astral de Rex Malphas'
+            : '✦ Acércate al Trono Astral [E] para descender a la Catedral Invertida'));
     } else if (area === 'inverted_cathedral') {
-      sectorLabel = this.oakhavenNarrativePhase === 'FIRST_DAWN_EPILOGUE'
-        ? `📍 CATEDRAL INVERTIDA (+${pPos.y.toFixed(1)}m) — LEÓN DE BRASAS ACTIVO (CAP. XX)`
-        : `📍 LA CATEDRAL INVERTIDA (+${pPos.y.toFixed(1)}m — ESCALADA FLOTANTE ACTO V)`;
+      placeName = 'LA CATEDRAL INVERTIDA';
       guideLabel = !this.hasForgedAlbaGris
-        ? '🐈‍⬛ Shalem guía → Asciende los peldaños flotantes [ESPACIO] hasta el Altar de la Comunión [E]'
+        ? '✦ Salta por los peldaños suspendidos [Espacio] hasta el Altar de la Comunión [E]'
         : (!this.astarothEncounter.isDefeated
-          ? '🦁 Shalem León de Brasas ataca a Astaroth • Golpea con Alba Gris (+100% Crítico)'
-          : '🌅 Epílogo Jugable → Interactúa con el Núcleo del Sol [E] para el Primer Amanecer en el Viejo Roble');
+          ? '✦ Shalem León Abismal combate a tu lado · Asesta tajos con Alba Gris contra Astaroth'
+          : '✦ Toca el Sol Purificado [E] para contemplar el Primer Amanecer en el Viejo Roble');
     }
+
+    const sectorLabel = `❖ ${placeName} · ${activeChapterBadge}`;
 
     if (this.currentSubSectorLabel !== sectorLabel) {
       this.currentSubSectorLabel = sectorLabel;
@@ -13408,11 +13475,12 @@ export class Oakhaven3DExperience {
       1 - Math.exp(-16.0 * delta)
     );
 
-    // Auto-trigger Chapter III Midnight Siege if marching north down Oakhaven street past z <= -2.5
+    // Auto-trigger Chapter III Midnight Siege only if marching far north toward the Great Pyre Plaza (z <= -11.5),
+    // so exploring San Jude Atrium, Padre Cedric, and Elowen's Cauldron never triggers Chapter III prematurely!
     if (
       this.dungeonAreaManager.currentArea === 'surface' &&
       this.oakhavenNarrativePhase === 'DAWN_CALM' &&
-      this.playerGroup.position.z <= -2.5
+      this.playerGroup.position.z <= -11.5
     ) {
       this.triggerOakhavenMidnightSiege();
     }
@@ -15063,8 +15131,24 @@ export class Oakhaven3DExperience {
       this.targetCameraPos.set(camX, camY, camZ);
     }
 
+    // Raycast anti-occlusion: pull 3rd-person camera in front of thick walls & temporarily fade crosses/pillars/eaves!
+    const ignoredCameraRoots: THREE.Object3D[] = [];
+    if (this.shalemGroup) ignoredCameraRoots.push(this.shalemGroup);
+    if (this.khaterineGroup) ignoredCameraRoots.push(this.khaterineGroup);
+    if (this.thomasNpcGroup) ignoredCameraRoots.push(this.thomasNpcGroup);
+    if (this.storyBeaconGroup) ignoredCameraRoots.push(this.storyBeaconGroup);
+    const resolvedCam = this.cameraOcclusionResolver.resolve(
+      this.scene,
+      this.playerGroup,
+      this.targetCameraPos,
+      safeDelta,
+      this.cameraMode === 'third_person',
+      ignoredCameraRoots
+    );
+    this.targetCameraPos.copy(resolvedCam);
+
     // Frame-rate-independent exponential smoothing
-    const posAlpha = 1 - Math.exp(-6.5 * safeDelta);
+    const posAlpha = 1 - Math.exp(-8.0 * safeDelta);
     this.camera.position.lerp(this.targetCameraPos, posAlpha);
 
     const lookAlpha = 1 - Math.exp(-9.0 * safeDelta);
@@ -15209,48 +15293,78 @@ export class Oakhaven3DExperience {
     }
 
     const isOnSurface = this.dungeonAreaManager.currentArea === 'surface';
+    const bossHudVisible = this.morwennaState !== 'DORMANT' && this.morwennaState !== 'DEAD';
 
-    if (this.enemyHpBarFill) {
-      const ePct = Math.max(0, (this.enemyHealth / this.enemyMaxHealth) * 100);
-      this.enemyHpBarFill.style.width = `${ePct}%`;
-      const dist = this.playerGroup.position.distanceTo(this.enemyGroup.position);
-      if (isOnSurface && this.enemyHealth > 0 && dist < 12) {
-        if (this.enemyHpBarContainer) this.enemyHpBarContainer.style.display = 'block';
-      } else {
-        if (this.enemyHpBarContainer) this.enemyHpBarContainer.style.display = 'none';
+    // Show AT MOST ONE relevant non-boss threat bar (Locked-On target, active attacker/chaser, or damaged enemy — NEVER idle patrols!)
+    const surfaceThreats: Array<{
+      container?: HTMLDivElement;
+      fill?: HTMLDivElement;
+      group: THREE.Object3D;
+      hp: number;
+      maxHp: number;
+      state: string;
+    }> = [
+      {
+        container: this.enemyHpBarContainer,
+        fill: this.enemyHpBarFill,
+        group: this.enemyGroup,
+        hp: this.enemyHealth,
+        maxHp: this.enemyMaxHealth,
+        state: this.enemyState
+      },
+      {
+        container: this.cultistHpBarContainer,
+        fill: this.cultistHpBarFill,
+        group: this.cultistGroup,
+        hp: this.cultistHealth,
+        maxHp: this.cultistMaxHealth,
+        state: this.cultistState
+      },
+      {
+        container: this.zealotHpBarContainer,
+        fill: this.zealotHpBarFill,
+        group: this.zealotGroup,
+        hp: this.zealotHealth,
+        maxHp: this.zealotMaxHealth,
+        state: this.zealotState
+      },
+      {
+        container: this.skeletonHpBarContainer,
+        fill: this.skeletonHpBarFill,
+        group: this.skeletonGroup,
+        hp: this.skeletonHealth,
+        maxHp: this.skeletonMaxHealth,
+        state: this.skeletonState
+      }
+    ];
+
+    let chosenThreatContainer: HTMLDivElement | undefined;
+    let bestThreatScore = -1;
+
+    for (const t of surfaceThreats) {
+      if (t.fill) {
+        const pct = Math.max(0, (t.hp / Math.max(1, t.maxHp)) * 100);
+        t.fill.style.width = `${pct}%`;
+      }
+      if (!isOnSurface || bossHudVisible || t.hp <= 0 || !t.container) continue;
+
+      const dist = this.playerGroup.position.distanceTo(t.group.position);
+      const isLocked = this.isLockOnActive && this.lockedTargetGroup === t.group;
+      const isEngaged = t.state !== 'PATROL' && dist < 11.5;
+      const isDamagedNearby = t.hp < t.maxHp && dist < 12.5;
+
+      if (isLocked || isEngaged || isDamagedNearby) {
+        const score = (isLocked ? 1000 : 0) + (isEngaged ? 200 : 0) + Math.max(0, 30 - dist);
+        if (score > bestThreatScore) {
+          bestThreatScore = score;
+          chosenThreatContainer = t.container;
+        }
       }
     }
 
-    if (this.cultistHpBarFill) {
-      const cPct = Math.max(0, (this.cultistHealth / this.cultistMaxHealth) * 100);
-      this.cultistHpBarFill.style.width = `${cPct}%`;
-      const dist = this.playerGroup.position.distanceTo(this.cultistGroup.position);
-      if (isOnSurface && this.cultistHealth > 0 && dist < 12) {
-        if (this.cultistHpBarContainer) this.cultistHpBarContainer.style.display = 'block';
-      } else {
-        if (this.cultistHpBarContainer) this.cultistHpBarContainer.style.display = 'none';
-      }
-    }
-
-    if (this.zealotHpBarFill) {
-      const zPct = Math.max(0, (this.zealotHealth / this.zealotMaxHealth) * 100);
-      this.zealotHpBarFill.style.width = `${zPct}%`;
-      const dist = this.playerGroup.position.distanceTo(this.zealotGroup.position);
-      if (isOnSurface && this.zealotHealth > 0 && dist < 13) {
-        if (this.zealotHpBarContainer) this.zealotHpBarContainer.style.display = 'block';
-      } else {
-        if (this.zealotHpBarContainer) this.zealotHpBarContainer.style.display = 'none';
-      }
-    }
-
-    if (this.skeletonHpBarFill) {
-      const sPct = Math.max(0, (this.skeletonHealth / this.skeletonMaxHealth) * 100);
-      this.skeletonHpBarFill.style.width = `${sPct}%`;
-      const dist = this.playerGroup.position.distanceTo(this.skeletonGroup.position);
-      if (isOnSurface && this.skeletonHealth > 0 && dist < 13) {
-        if (this.skeletonHpBarContainer) this.skeletonHpBarContainer.style.display = 'block';
-      } else {
-        if (this.skeletonHpBarContainer) this.skeletonHpBarContainer.style.display = 'none';
+    for (const t of surfaceThreats) {
+      if (t.container) {
+        t.container.style.display = t.container === chosenThreatContainer ? 'block' : 'none';
       }
     }
 
@@ -15327,7 +15441,7 @@ export class Oakhaven3DExperience {
       if (w) w.name = 'WarningMesh';
     });
 
-    // 2. Attach animated official sprite sheets to Thomas (Playable Hero)
+    // 2. Attach animated official sprite sheets to Thomas (Playable Hero — exact verified frame counts!)
     if (this.thomasModelGroup) {
       this.visualDesigns.attachAnimatedBillboard(
         'hero_thomas',
@@ -15340,24 +15454,24 @@ export class Oakhaven3DExperience {
           idle: { url: '/assets/characters/thomas_idle.png', frames: 6, fps: 8, loop: true },
           walk: { url: '/assets/characters/thomas_walk.png', frames: 8, fps: 12, loop: true },
           run: { url: '/assets/characters/thomas_run.png', frames: 8, fps: 14, loop: true },
-          slash_light: { url: '/assets/characters/thomas_slash_light.png', frames: 6, fps: 16, loop: false },
-          slash_heavy: { url: '/assets/characters/thomas_slash_heavy.png', frames: 8, fps: 14, loop: false },
-          guard: { url: '/assets/characters/thomas_guard.png', frames: 4, fps: 8, loop: true },
-          parry: { url: '/assets/characters/thomas_parry.png', frames: 5, fps: 16, loop: false },
+          slash_light: { url: '/assets/characters/thomas_slash_light.png', frames: 5, fps: 16, loop: false },
+          slash_heavy: { url: '/assets/characters/thomas_slash_heavy.png', frames: 7, fps: 14, loop: false },
+          guard: { url: '/assets/characters/thomas_guard.png', frames: 3, fps: 8, loop: true },
+          parry: { url: '/assets/characters/thomas_parry.png', frames: 4, fps: 16, loop: false },
           dodge: { url: '/assets/characters/thomas_dodge.png', frames: 6, fps: 16, loop: false },
-          cast_heal: { url: '/assets/characters/thomas_cast_heal.png', frames: 6, fps: 10, loop: false },
-          hurt: { url: '/assets/characters/thomas_hurt.png', frames: 4, fps: 12, loop: false },
-          death: { url: '/assets/characters/thomas_death.png', frames: 6, fps: 8, loop: false },
-          unarmed_idle: { url: '/assets/characters/thomas_unarmed_idle.png', frames: 6, fps: 8, loop: true },
-          unarmed_walk: { url: '/assets/characters/thomas_unarmed_walk.png', frames: 8, fps: 12, loop: true },
-          unarmed_punch: { url: '/assets/characters/thomas_unarmed_punch.png', frames: 5, fps: 16, loop: false },
-          throw_sword: { url: '/assets/characters/thomas_throw_sword.png', frames: 6, fps: 14, loop: false }
+          cast_heal: { url: '/assets/characters/thomas_guard.png', frames: 3, fps: 10, loop: false },
+          hurt: { url: '/assets/characters/thomas_hurt.png', frames: 3, fps: 12, loop: false },
+          death: { url: '/assets/characters/thomas_death.png', frames: 8, fps: 8, loop: false },
+          unarmed_idle: { url: '/assets/characters/thomas_unarmed_idle.png', frames: 4, fps: 8, loop: true },
+          unarmed_walk: { url: '/assets/characters/thomas_walk.png', frames: 8, fps: 12, loop: true },
+          unarmed_punch: { url: '/assets/characters/thomas_punch_light.png', frames: 4, fps: 16, loop: false },
+          throw_sword: { url: '/assets/characters/thomas_throw_sword.png', frames: 5, fps: 14, loop: false }
         },
         true
       );
     }
 
-    // 3. Attach animated official sprite sheets to Khaterine (Playable Hero)
+    // 3. Attach animated official sprite sheets to Khaterine (Playable Hero — exact verified frame counts!)
     if (this.khaterineModelGroup) {
       this.visualDesigns.attachAnimatedBillboard(
         'hero_khaterine',
@@ -15368,21 +15482,21 @@ export class Oakhaven3DExperience {
         'idle',
         {
           idle: { url: '/assets/characters/khaterine_idle.png', frames: 6, fps: 8, loop: true },
-          walk: { url: '/assets/characters/khaterine_walk.png', frames: 8, fps: 12, loop: true },
+          walk: { url: '/assets/characters/khaterine_walk.png', frames: 6, fps: 12, loop: true },
           run: { url: '/assets/characters/khaterine_run.png', frames: 8, fps: 14, loop: true },
-          shoot_light: { url: '/assets/characters/khaterine_shoot_light.png', frames: 6, fps: 16, loop: false },
-          shoot_heavy: { url: '/assets/characters/khaterine_shoot_heavy.png', frames: 8, fps: 14, loop: false },
-          dodge: { url: '/assets/characters/khaterine_dodge.png', frames: 6, fps: 16, loop: false },
-          ward: { url: '/assets/characters/khaterine_abyssal_ward.png', frames: 6, fps: 10, loop: true },
-          cast_heal: { url: '/assets/characters/khaterine_cast_heal.png', frames: 6, fps: 10, loop: false },
-          hurt: { url: '/assets/characters/khaterine_hurt.png', frames: 4, fps: 12, loop: false },
+          shoot_light: { url: '/assets/characters/khaterine_shoot_light.png', frames: 4, fps: 16, loop: false },
+          shoot_heavy: { url: '/assets/characters/khaterine_shoot_heavy.png', frames: 6, fps: 14, loop: false },
+          dodge: { url: '/assets/characters/khaterine_dodge.png', frames: 5, fps: 16, loop: false },
+          ward: { url: '/assets/characters/khaterine_ward.png', frames: 5, fps: 10, loop: true },
+          cast_heal: { url: '/assets/characters/khaterine_ward.png', frames: 5, fps: 10, loop: false },
+          hurt: { url: '/assets/characters/khaterine_hurt.png', frames: 3, fps: 12, loop: false },
           death: { url: '/assets/characters/khaterine_death.png', frames: 6, fps: 8, loop: false }
         },
         true
       );
     }
 
-    // 4. Attach animated sprites to NPCs (Thomas NPC, Khaterine NPC, Shalem, Elowen, Cedric)
+    // 4. Attach animated sprites to NPCs (Thomas NPC, Khaterine NPC, Shalem, Elowen, Cedric, Villagers)
     if (this.thomasNpcGroup) {
       this.visualDesigns.attachAnimatedBillboard(
         'npc_thomas',
@@ -15417,17 +15531,17 @@ export class Oakhaven3DExperience {
       this.visualDesigns.attachAnimatedBillboard(
         'npc_shalem',
         this.shalemGroup,
-        1.05,
-        1.05,
-        1.4,
+        0.95,
+        0.95,
+        0.52,
         'sit_idle',
         {
-          sit_idle: { url: '/assets/characters/shalem_sit_idle.png', frames: 6, fps: 6, loop: true },
+          sit_idle: { url: '/assets/characters/shalem_sit_idle.png', frames: 4, fps: 6, loop: true },
           walk: { url: '/assets/characters/shalem_walk.png', frames: 6, fps: 10, loop: true },
-          jump: { url: '/assets/characters/shalem_jump.png', frames: 4, fps: 10, loop: false },
-          alert: { url: '/assets/characters/shalem_alert_meow.png', frames: 4, fps: 8, loop: true }
+          jump: { url: '/assets/characters/shalem_stretch.png', frames: 5, fps: 10, loop: false },
+          alert: { url: '/assets/characters/shalem_lick_paw.png', frames: 6, fps: 8, loop: true }
         },
-        false
+        true
       );
     }
 
@@ -15441,8 +15555,8 @@ export class Oakhaven3DExperience {
         'idle',
         {
           idle: { url: '/assets/characters/elowen_idle.png', frames: 4, fps: 6, loop: true },
-          brew: { url: '/assets/characters/elowen_brew.png', frames: 6, fps: 8, loop: true },
-          give: { url: '/assets/characters/elowen_give.png', frames: 4, fps: 8, loop: false }
+          brew: { url: '/assets/characters/elowen_pray.png', frames: 6, fps: 8, loop: true },
+          give: { url: '/assets/characters/elowen_speak.png', frames: 4, fps: 8, loop: false }
         },
         true
       );
@@ -15475,7 +15589,7 @@ export class Oakhaven3DExperience {
         {
           idle: { url: '/assets/characters/cedric_idle.png', frames: 4, fps: 5, loop: true }
         },
-        false
+        true
       );
     }
 
@@ -15490,7 +15604,7 @@ export class Oakhaven3DExperience {
         {
           idle: { url: '/assets/characters/elowen_idle.png', frames: 4, fps: 5, loop: true }
         },
-        false
+        true
       );
     }
 
@@ -15505,11 +15619,11 @@ export class Oakhaven3DExperience {
         'patrol',
         {
           patrol: { url: '/assets/enemies/hound_patrol.png', frames: 6, fps: 10, loop: true },
-          alert: { url: '/assets/enemies/hound_alert.png', frames: 4, fps: 10, loop: false },
-          run: { url: '/assets/enemies/hound_run.png', frames: 6, fps: 14, loop: true },
-          pounce: { url: '/assets/enemies/hound_pounce.png', frames: 5, fps: 14, loop: false },
-          stun: { url: '/assets/enemies/hound_stun.png', frames: 4, fps: 8, loop: true },
-          death: { url: '/assets/enemies/hound_death.png', frames: 5, fps: 10, loop: false }
+          alert: { url: '/assets/enemies/hound_alert.png', frames: 3, fps: 10, loop: false },
+          run: { url: '/assets/enemies/hound_patrol.png', frames: 6, fps: 14, loop: true },
+          pounce: { url: '/assets/enemies/hound_bite.png', frames: 4, fps: 14, loop: false },
+          stun: { url: '/assets/enemies/hound_stagger.png', frames: 4, fps: 8, loop: true },
+          death: { url: '/assets/enemies/hound_death.png', frames: 6, fps: 10, loop: false }
         },
         true
       );
@@ -15525,10 +15639,10 @@ export class Oakhaven3DExperience {
         'patrol',
         {
           patrol: { url: '/assets/enemies/cultist_patrol.png', frames: 6, fps: 8, loop: true },
-          alert: { url: '/assets/enemies/cultist_alert.png', frames: 4, fps: 8, loop: false },
-          swing: { url: '/assets/enemies/cultist_swing.png', frames: 6, fps: 12, loop: false },
-          stun: { url: '/assets/enemies/cultist_stun.png', frames: 4, fps: 8, loop: true },
-          death: { url: '/assets/enemies/cultist_death.png', frames: 5, fps: 10, loop: false }
+          alert: { url: '/assets/enemies/cultist_alert.png', frames: 3, fps: 8, loop: false },
+          swing: { url: '/assets/enemies/cultist_swing.png', frames: 5, fps: 12, loop: false },
+          stun: { url: '/assets/enemies/cultist_stagger.png', frames: 3, fps: 8, loop: true },
+          death: { url: '/assets/enemies/cultist_death.png', frames: 6, fps: 10, loop: false }
         },
         true
       );
@@ -15544,9 +15658,9 @@ export class Oakhaven3DExperience {
         'patrol',
         {
           patrol: { url: '/assets/enemies/zealot_patrol.png', frames: 6, fps: 8, loop: true },
-          windup: { url: '/assets/enemies/zealot_windup.png', frames: 5, fps: 10, loop: true },
-          whip: { url: '/assets/enemies/zealot_whip_slam.png', frames: 6, fps: 14, loop: false },
-          stun: { url: '/assets/enemies/zealot_stun.png', frames: 4, fps: 8, loop: true },
+          windup: { url: '/assets/enemies/zealot_alert.png', frames: 4, fps: 10, loop: true },
+          whip: { url: '/assets/enemies/zealot_chain_whip.png', frames: 6, fps: 14, loop: false },
+          stun: { url: '/assets/enemies/zealot_alert.png', frames: 4, fps: 8, loop: true },
           death: { url: '/assets/enemies/zealot_death.png', frames: 6, fps: 10, loop: false }
         },
         true
@@ -15563,10 +15677,10 @@ export class Oakhaven3DExperience {
         'patrol',
         {
           patrol: { url: '/assets/enemies/skeleton_patrol.png', frames: 6, fps: 8, loop: true },
-          windup: { url: '/assets/enemies/skeleton_windup.png', frames: 5, fps: 10, loop: true },
-          cleave: { url: '/assets/enemies/skeleton_cleave.png', frames: 6, fps: 14, loop: false },
-          stun: { url: '/assets/enemies/skeleton_stun.png', frames: 4, fps: 8, loop: true },
-          death: { url: '/assets/enemies/skeleton_collapse.png', frames: 6, fps: 10, loop: false }
+          windup: { url: '/assets/enemies/skeleton_alert.png', frames: 4, fps: 10, loop: true },
+          cleave: { url: '/assets/enemies/skeleton_claymore_slash.png', frames: 6, fps: 14, loop: false },
+          stun: { url: '/assets/enemies/skeleton_parried.png', frames: 4, fps: 8, loop: true },
+          death: { url: '/assets/enemies/skeleton_finisher_shatter.png', frames: 8, fps: 10, loop: false }
         },
         true
       );
@@ -15582,8 +15696,8 @@ export class Oakhaven3DExperience {
         'patrol',
         {
           patrol: { url: '/assets/enemies/skeleton_patrol.png', frames: 6, fps: 8, loop: true },
-          cleave: { url: '/assets/enemies/skeleton_cleave.png', frames: 6, fps: 14, loop: false },
-          death: { url: '/assets/enemies/skeleton_collapse.png', frames: 6, fps: 10, loop: false }
+          cleave: { url: '/assets/enemies/skeleton_claymore_slash.png', frames: 6, fps: 14, loop: false },
+          death: { url: '/assets/enemies/skeleton_finisher_shatter.png', frames: 8, fps: 10, loop: false }
         },
         true
       );
@@ -15600,15 +15714,15 @@ export class Oakhaven3DExperience {
         'p1_idle',
         {
           p1_idle: { url: '/assets/enemies/morwenna_levitate_idle.png', frames: 6, fps: 8, loop: true },
-          p1_cast: { url: '/assets/enemies/morwenna_crucible_cast.png', frames: 6, fps: 12, loop: false },
-          p1_stun: { url: '/assets/enemies/morwenna_p1_stun.png', frames: 4, fps: 8, loop: true },
-          transform: { url: '/assets/enemies/morwenna_phase_transform.png', frames: 8, fps: 10, loop: false },
-          p2_idle: { url: '/assets/enemies/morwenna_p2_idle.png', frames: 6, fps: 10, loop: true },
-          p2_whirlwind: { url: '/assets/enemies/morwenna_p2_whirlwind.png', frames: 8, fps: 16, loop: true },
-          p2_lunge: { url: '/assets/enemies/morwenna_p2_lunge.png', frames: 6, fps: 14, loop: false },
-          p2_geyser: { url: '/assets/enemies/morwenna_p2_geyser_summon.png', frames: 6, fps: 12, loop: false },
-          p2_stun: { url: '/assets/enemies/morwenna_p2_stun.png', frames: 4, fps: 8, loop: true },
-          p2_death: { url: '/assets/enemies/morwenna_p2_death.png', frames: 8, fps: 10, loop: false }
+          p1_cast: { url: '/assets/enemies/morwenna_cast_flame.png', frames: 8, fps: 12, loop: false },
+          p1_stun: { url: '/assets/enemies/morwenna_stunned.png', frames: 4, fps: 8, loop: true },
+          transform: { url: '/assets/enemies/morwenna_phase2_shockwave.png', frames: 8, fps: 10, loop: false },
+          p2_idle: { url: '/assets/enemies/morwenna_phase2_idle.png', frames: 6, fps: 10, loop: true },
+          p2_whirlwind: { url: '/assets/enemies/morwenna_phase2_whirlwind.png', frames: 8, fps: 16, loop: true },
+          p2_lunge: { url: '/assets/enemies/morwenna_phase2_lunge.png', frames: 6, fps: 14, loop: false },
+          p2_geyser: { url: '/assets/enemies/morwenna_phase2_geysers_cast.png', frames: 8, fps: 12, loop: false },
+          p2_stun: { url: '/assets/enemies/morwenna_stunned.png', frames: 4, fps: 8, loop: true },
+          p2_death: { url: '/assets/enemies/morwenna_purified.png', frames: 10, fps: 10, loop: false }
         },
         true
       );
@@ -16024,6 +16138,7 @@ export class Oakhaven3DExperience {
       cancelAnimationFrame(this.animationFrameId);
     }
 
+    this.cameraOcclusionResolver.dispose();
     this.visualDesigns.dispose();
     this.combatVfx?.dispose();
     this.audio.stopBgm(true);

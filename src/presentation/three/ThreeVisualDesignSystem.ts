@@ -44,7 +44,8 @@ export class ThreeVisualDesignSystem {
   private transientVfx: TransientVfxBillboard[] = [];
   private vistaMeshes: THREE.Mesh[] = [];
   public isEnabled: boolean = true;
-  public heroRigMode: 'articulated_3d' | 'billboard_hd2d' = 'articulated_3d';
+  // Default to cohesive HD-2D pixel-art billboards across all heroes, NPCs, enemies & props (3D test rigs remain toggleable in Dev/Settings)
+  public heroRigMode: 'articulated_3d' | 'billboard_hd2d' = 'billboard_hd2d';
 
   public loadStripTexture(url: string, frames: number): THREE.Texture {
     const cacheKey = `${url}#${frames}`;
@@ -325,6 +326,20 @@ export class ThreeVisualDesignSystem {
         curr = curr.parent;
       }
       b.mesh.rotation.set(0, worldAngleY - parentRotY, 0);
+
+      // Camera-relative horizontal facing flip for characters/enemies (all sprite strips face RIGHT -> by default)
+      if (!b.id.startsWith('prop_')) {
+        const fwdX = -Math.sin(parentRotY);
+        const fwdZ = -Math.cos(parentRotY);
+        const camRightX = Math.cos(worldAngleY);
+        const camRightZ = -Math.sin(worldAngleY);
+        const dotRight = fwdX * camRightX + fwdZ * camRightZ;
+        if (dotRight > 0.14) {
+          b.mesh.scale.x = Math.abs(b.mesh.scale.x);
+        } else if (dotRight < -0.14) {
+          b.mesh.scale.x = -Math.abs(b.mesh.scale.x);
+        }
+      }
     }
 
     // Update transient one-shot VFX billboards
