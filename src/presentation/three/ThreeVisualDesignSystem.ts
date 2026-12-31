@@ -5,6 +5,8 @@ export interface AnimatedBillboardClip {
   frames: number;
   fps: number;
   loop: boolean;
+  startFrame?: number;
+  endFrame?: number;
 }
 
 interface ActiveBillboard {
@@ -159,10 +161,14 @@ export class ThreeVisualDesignSystem {
       ownTexture: ownTex,
       clips,
       currentClipKey: initialClipKey,
-      currentFrame: 0,
+      currentFrame: initialClip.startFrame ?? 0,
       frameTimer: 0,
       hideProceduralChildren
     });
+
+    if (initialClip.startFrame) {
+      ownTex.offset.set(initialClip.startFrame / Math.max(1, initialClip.frames), 0);
+    }
 
     return mesh;
   }
@@ -174,13 +180,14 @@ export class ThreeVisualDesignSystem {
     if (!clip) return;
 
     b.currentClipKey = clipKey;
-    b.currentFrame = 0;
+    b.currentFrame = clip.startFrame ?? 0;
     b.frameTimer = 0;
 
     const baseTex = this.loadStripTexture(clip.url, clip.frames);
     b.baseTexture = baseTex;
     b.ownTexture.dispose();
     b.ownTexture = this.createOwnInstanceTexture(baseTex, clip.frames);
+    b.ownTexture.offset.set(b.currentFrame / Math.max(1, clip.frames), 0);
     b.material.map = b.ownTexture;
     b.material.needsUpdate = true;
   }
@@ -192,11 +199,12 @@ export class ThreeVisualDesignSystem {
   public createPanoramicVistas(scene: THREE.Scene): void {
     const vistas = [
       { url: '/assets/loading/oakhaven-aftermath.png', x: 0, y: 8.5, z: -26, w: 32, h: 16, opacity: 0.55 },
-      { url: '/assets/loading/shalem-opening.png', x: 0, y: 8.5, z: -176, w: 32, h: 16, opacity: 0.55 },
-      { url: '/assets/loading/shalem-opening.png', x: 0, y: 9.0, z: -222, w: 34, h: 17, opacity: 0.6 },
+      { url: '/assets/loading/san-jude-crypts.png', x: 0, y: 7.5, z: -116, w: 28, h: 14, opacity: 0.55 },
+      { url: '/assets/loading/black-willow-forest.png', x: 0, y: 8.5, z: -176, w: 32, h: 16, opacity: 0.58 },
+      { url: '/assets/loading/belltower-crucible.png', x: 0, y: 9.0, z: -222, w: 34, h: 17, opacity: 0.62 },
       { url: '/assets/loading/road-to-londinium.png', x: 0, y: 8.5, z: -282, w: 34, h: 17, opacity: 0.65 },
       { url: '/assets/loading/londinium-gates.png', x: 0, y: 9.5, z: -346, w: 36, h: 18, opacity: 0.65 },
-      { url: '/assets/title_cover.png', x: 0, y: 10.5, z: -414, w: 40, h: 20, opacity: 0.7 }
+      { url: '/assets/loading/inverted-cathedral-abyss.png', x: 0, y: 10.5, z: -414, w: 40, h: 20, opacity: 0.72 }
     ];
 
     for (const v of vistas) {
@@ -298,14 +306,16 @@ export class ThreeVisualDesignSystem {
 
       const clip = b.clips[b.currentClipKey];
       if (clip && clip.frames > 1 && clip.fps > 0) {
+        const minFrame = clip.startFrame ?? 0;
+        const maxFrame = clip.endFrame ?? (clip.frames - 1);
         b.frameTimer += delta;
         const frameDuration = 1 / clip.fps;
         if (b.frameTimer >= frameDuration) {
           b.frameTimer -= frameDuration;
-          if (b.currentFrame < clip.frames - 1) {
+          if (b.currentFrame < maxFrame) {
             b.currentFrame++;
           } else if (clip.loop) {
-            b.currentFrame = 0;
+            b.currentFrame = minFrame;
           }
         }
         b.ownTexture.repeat.set(1 / clip.frames, 1);

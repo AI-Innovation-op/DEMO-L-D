@@ -15,7 +15,11 @@ import { Weapon } from '../../domain/weapon/Weapon';
 import { SessionStateStore } from '../../domain/save/SessionStateStore';
 import { EventBus } from '../../domain/shared/DomainEvent';
 import { FinisherStyle, FinisherTriggeredEvent } from '../../domain/combat/CombatTypes';
-import { registerVisualPackAnimations } from '../assets/VisualPackCatalog';
+import {
+  getVisualPackAnimOrigin,
+  registerVisualPackAnimations,
+  resolveWeaponIconKey2D
+} from '../assets/VisualPackCatalog';
 import { GamepadInputAdapter3D } from '../../infrastructure/input/GamepadInputAdapter3D';
 import {
   WORLD_2D,
@@ -135,16 +139,23 @@ export class GameScene extends Phaser.Scene {
 
   // Phase 2 & 3 2.5D Mechanics (Acts II - V) + Opción A Canonical Events & Epilogue
   public canonEvents2D: CanonEvents2DTracker = new CanonEvents2DTracker();
-  private barnSlabRect2D?: Phaser.GameObjects.Rectangle;
+  private barnSlabSprite2D?: Phaser.GameObjects.Sprite;
   private barnSlabLabel2D?: Phaser.GameObjects.Text;
   private guiltMirrors2D: Array<{
     spec: GuiltMirrorSpec2D;
-    frame: Phaser.GameObjects.Rectangle;
-    glass: Phaser.GameObjects.Rectangle;
+    sprite: Phaser.GameObjects.Sprite;
     label: Phaser.GameObjects.Text;
     shattered: boolean;
   }> = [];
   private activeMirrorIndex2D?: 1 | 2 | 3;
+  private spikeTraps2D: Array<{
+    sprite: Phaser.GameObjects.Sprite;
+    x: number;
+    y: number;
+    state: 'inactive' | 'warning' | 'deployed' | 'cooldown';
+    timerMs: number;
+    hitThisCycle: boolean;
+  }> = [];
   private isDilemmaModalOpen2D: boolean = false;
   private isEclipseEndingView2D: boolean = false;
   private dilemmaModalContainer?: Phaser.GameObjects.Container;
@@ -152,10 +163,17 @@ export class GameScene extends Phaser.Scene {
   private martinSprite?: Phaser.GameObjects.Sprite;
   private tobiasSprite?: Phaser.GameObjects.Sprite;
   private bridgeAlliesAttackTimer2D: number = 0;
+  private martinAttackAnimLockMs2D: number = 0;
   private narcoticBraziers2D: Array<{ sprite: Phaser.GameObjects.Sprite; x: number; y: number; destroyed: boolean }> = [];
   private destroyedBraziers2DCount: number = 0;
   private isShalemLion2DActive: boolean = false;
   private shalemLion2DTimer: number = 0;
+  private shalemLionActionLockMs2D: number = 0;
+  private bossSpecialAnimLockMs2D: number = 0;
+  private bossAlternateStrikeToggle2D: boolean = false;
+  private khaterineEchoCooldownMs2D: number = 0;
+  private heroActionAnimLockMs2D: number = 0;
+  private dawnBirthSprite2D?: Phaser.GameObjects.Sprite;
   private firstDawnOverlay2D?: Phaser.GameObjects.Rectangle;
   public bossMechanics2D: Boss2DMechanicsController = new Boss2DMechanicsController();
   private activeSlagPools2D: Array<{
@@ -335,8 +353,9 @@ export class GameScene extends Phaser.Scene {
     this.isEclipseEndingView2D = false;
     this.dilemmaModalContainer = undefined;
     this.guiltMirrors2D = [];
-    this.barnSlabRect2D = undefined;
+    this.barnSlabSprite2D = undefined;
     this.barnSlabLabel2D = undefined;
+    this.spikeTraps2D = [];
     this.activeMirrorIndex2D = undefined;
     this.comboChain2D.reset();
     this.perfectDodge2D.reset();
@@ -420,7 +439,7 @@ export class GameScene extends Phaser.Scene {
 
     this.playerShadow = this.add.ellipse(initX, initY, 26, 8, 0x000000, 0.45).setDepth(initY - 1).setScale(initScale);
     const playerTex = this.player.id === 'thomas' ? 'thomas_idle' : 'khaterine_idle';
-    const playerOriginY = 0.9;
+    const playerOriginY = 0.9375;
     this.playerSprite = this.normalizeSprite(
       this.add.sprite(initX, initY, playerTex, 0),
       64,
@@ -443,7 +462,7 @@ export class GameScene extends Phaser.Scene {
     const allyScale = computeDepthScale2D(allyInitY);
     this.allyShadow = this.add.ellipse(allyInitX, allyInitY, 24, 7, 0x000000, 0.4).setDepth(allyInitY - 1).setScale(allyScale);
     const allyTex = this.allyChar.id === 'thomas' ? 'thomas_idle' : 'khaterine_idle';
-    const allyOriginY = 0.9;
+    const allyOriginY = 0.9375;
     this.allySprite = this.normalizeSprite(
       this.add.sprite(allyInitX, allyInitY, allyTex, 0),
       64,
@@ -611,6 +630,7 @@ export class GameScene extends Phaser.Scene {
     this.updateShalemAndAlly(delta);
     this.updateEnemies(enemyDelta);
     this.updateBoss(enemyDelta);
+    this.updateSpikeTraps2D(delta);
     this.updateDroppedWeapons();
     this.updateProximityInteractions();
 
@@ -831,9 +851,7 @@ export class GameScene extends Phaser.Scene {
             this.player.position = new Vector2(this.playerSprite.x, this.playerSprite.y);
             this.playerShadow.setPosition(this.playerSprite.x, this.playerSprite.y);
             this.player.finishDodge();
-            const isDisarmed = this.player.disarmManager.isPlayerDisarmed();
-            const idleAnim = this.player.id === 'thomas' ? (isDisarmed ? 'thomas_unarmed_idle' : 'thomas_idle') : 'khaterine_idle';
-            this.playAnimSafe(this.playerSprite, idleAnim);
+            this.playAnimSafe(this.playerSprite, this.resolveActiveHeroIdleAnim2D());
             if (this.isTutorialActive && this.tutorialStep === 4) {
               this.time.delayedCall(300, () => this.finishTrainingAndSpawnRealEnemies());
             }
@@ -861,9 +879,14 @@ export class GameScene extends Phaser.Scene {
     } else if (this.player.state === CharacterState.BLOCKING) {
       this.player.stopBlock();
       this.playerSprite.clearTint();
-      const isDisarmed = this.player.disarmManager.isPlayerDisarmed();
-      const idleAnim = this.player.id === 'thomas' ? (isDisarmed ? 'thomas_unarmed_idle' : 'thomas_idle') : 'khaterine_idle';
-      this.playAnimSafe(this.playerSprite, idleAnim);
+      this.playAnimSafe(this.playerSprite, this.resolveActiveHeroIdleAnim2D());
+    }
+
+    if (this.khaterineEchoCooldownMs2D > 0) {
+      this.khaterineEchoCooldownMs2D = Math.max(0, this.khaterineEchoCooldownMs2D - delta);
+    }
+    if (this.heroActionAnimLockMs2D > 0) {
+      this.heroActionAnimLockMs2D = Math.max(0, this.heroActionAnimLockMs2D - delta);
     }
 
     // Light [J] / Heavy [K] Attacks with 3-Hit Combo Chain & Input Buffering!
@@ -894,9 +917,13 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    // Voluntary Weapon Throw (Option B) [T] / [Q] / Gamepad RB
+    // Voluntary Weapon Throw (Thomas) or Coven Echo Vortex (Khaterine) [T] / [Q] / Gamepad RB
     if (Phaser.Input.Keyboard.JustDown(this.keyT) || Phaser.Input.Keyboard.JustDown(this.keyQ) || gp.specialThrowOrEchoPressed) {
-      this.executeWeaponThrow();
+      if (this.player.id === 'khaterine') {
+        this.executeKhaterineEchoVortex2D();
+      } else {
+        this.executeWeaponThrow();
+      }
       if (this.isTutorialActive && this.tutorialStep === 4) {
         this.time.delayedCall(300, () => this.finishTrainingAndSpawnRealEnemies());
       }
@@ -969,12 +996,9 @@ export class GameScene extends Phaser.Scene {
       this.player.move(0, 0);
       if (this.player.state !== CharacterState.ATTACKING &&
           this.player.state !== CharacterState.DODGING &&
-          this.player.state !== CharacterState.BLOCKING) {
-        const isDisarmed = this.player.disarmManager.isPlayerDisarmed();
-        const idleAnim = this.player.id === 'thomas'
-          ? (isDisarmed ? 'thomas_unarmed_idle' : 'thomas_idle')
-          : 'khaterine_idle';
-        this.playAnimSafe(this.playerSprite, idleAnim);
+          this.player.state !== CharacterState.BLOCKING &&
+          this.heroActionAnimLockMs2D <= 0) {
+        this.playAnimSafe(this.playerSprite, this.resolveActiveHeroIdleAnim2D());
       }
     }
 
@@ -1146,9 +1170,16 @@ export class GameScene extends Phaser.Scene {
     this.spawnAnimatedVfx(145, 266, 'fx_stone_debris', 1.1, false);
     this.spawnAnimatedVfx(145, 256, 'fx_slash_abyss', 1.0, false);
 
-    if (this.barnSlabRect2D?.active) {
-      this.barnSlabRect2D.setFillStyle(0x160f21, 0.95).setStrokeStyle(1.5, 0xffd700);
-      this.tweens.add({ targets: this.barnSlabRect2D, x: 162, duration: 240, ease: 'Cubic.easeOut' });
+    if (this.barnSlabSprite2D?.active) {
+      // Frame 1: losa desplazada revelando el chal gris y las dagas Colmillo del Sauce
+      this.barnSlabSprite2D.stop();
+      this.barnSlabSprite2D.setFrame(1);
+      this.time.delayedCall(650, () => {
+        if (this.barnSlabSprite2D?.active) {
+          // Frame 2: hueco abierto tras recoger la reliquia
+          this.barnSlabSprite2D.setFrame(2);
+        }
+      });
     }
     if (this.barnSlabLabel2D?.active) {
       this.barnSlabLabel2D.setText('✓ RELIQUIA DE LYRA RECUPERADA').setColor('#ffd700');
@@ -1186,17 +1217,22 @@ export class GameScene extends Phaser.Scene {
     const entry = this.guiltMirrors2D.find(m => m.spec.index === index);
     if (entry) {
       entry.shattered = true;
-      if (entry.glass.active) {
-        entry.glass.setFillStyle(0x120b1c, 0.85).setStrokeStyle(1, 0x5c3e7a);
-      }
-      if (entry.frame.active) {
-        entry.frame.setStrokeStyle(1.5, 0x6e558a);
+      if (entry.sprite.active) {
+        if (this.anims.exists('illusion_mirror_break')) {
+          this.playAnimSafe(entry.sprite, 'illusion_mirror_break', true);
+          entry.sprite.once('animationcomplete', () => {
+            if (entry.sprite.active) entry.sprite.setFrame(5);
+          });
+        } else {
+          entry.sprite.stop();
+          entry.sprite.setFrame(5);
+        }
       }
       if (entry.label.active) {
         entry.label.setText(`✦ ESPEJO ${index} ROTO`).setColor('#b89fd4');
       }
-      this.spawnAnimatedVfx(entry.spec.x, entry.spec.y - 26, 'fx_stone_debris', 1.15, false);
-      this.spawnAnimatedVfx(entry.spec.x, entry.spec.y - 34, 'fx_parry_spark', 1.1, false);
+      this.spawnAnimatedVfx(entry.spec.x, entry.spec.y - 42, 'fx_stone_debris', 1.15, false);
+      this.spawnAnimatedVfx(entry.spec.x, entry.spec.y - 52, 'fx_parry_spark', 1.1, false);
     }
 
     this.audio.playSfx('glass_shatter');
@@ -1377,7 +1413,17 @@ export class GameScene extends Phaser.Scene {
         this.scene.start('TitleScene');
       });
 
-      container.add([backdrop, panel, inner, title, body, btnRewindBg, btnRewindTxt, btnTitleBg, btnTitleTxt]);
+      const eclipseArtNodes: Phaser.GameObjects.GameObject[] = [backdrop];
+      if (this.textures.exists('loading_eclipse_ash')) {
+        const eclipseBg = this.add.image(0, 0, 'loading_eclipse_ash')
+          .setDisplaySize(640, 360)
+          .setAlpha(0.56)
+          .setScrollFactor(0);
+        eclipseArtNodes.push(eclipseBg);
+      }
+      panel.setFillStyle(0x160711, 0.86);
+      eclipseArtNodes.push(panel, inner, title, body, btnRewindBg, btnRewindTxt, btnTitleBg, btnTitleTxt);
+      container.add(eclipseArtNodes);
     }
   }
 
@@ -1926,9 +1972,18 @@ export class GameScene extends Phaser.Scene {
     }
 
     const isFinisherCombo = Boolean(comboStep?.isFinisherStep);
-    const attackAnim = isDisarmed
-      ? (isHeavy ? 'thomas_punch_heavy' : 'thomas_punch_light')
-      : ((isHeavy || isFinisherCombo) ? 'thomas_slash_heavy' : 'thomas_slash_light');
+    const equippedWeapon = this.player.disarmManager.getCurrentWeapon();
+    const isAlbaGrisEquipped = !isDisarmed && (equippedWeapon.id === 'alba_gris' || this.hasAlbaGrisAwakened);
+    let attackAnim: string;
+    if (isDisarmed) {
+      attackAnim = isHeavy ? 'thomas_punch_heavy' : 'thomas_punch_light';
+    } else if (isAlbaGrisEquipped && this.anims.exists('thomas_alba_gris_slash')) {
+      attackAnim = 'thomas_alba_gris_slash';
+    } else if (!isHeavy && comboStep?.step === 2 && this.anims.exists('thomas_combo_slash_2')) {
+      attackAnim = 'thomas_combo_slash_2';
+    } else {
+      attackAnim = (isHeavy || isFinisherCombo) ? 'thomas_slash_heavy' : 'thomas_slash_light';
+    }
 
     this.playAnimSafe(this.playerSprite, attackAnim, true);
     this.audio.playCombatHit(isHeavy || isFinisherCombo);
@@ -2005,16 +2060,7 @@ export class GameScene extends Phaser.Scene {
         const bdx = (brazier.x - playerX) * facing;
         const bdy = Math.abs(brazier.y - playerY);
         if (bdx > -16 && bdx <= reachX + 20 && bdy <= reachY + 20) {
-          brazier.destroyed = true;
-          this.destroyedBraziers2DCount = Math.min(3, this.destroyedBraziers2DCount + 1);
-          this.spawnAnimatedVfx(brazier.x, brazier.y - 20, 'fx_pyre_explosion', 0.9, false);
-          this.audio.playCombatHit(true);
-          brazier.sprite.destroy();
-          this.spawnDamageNumber(brazier.x, brazier.y - 40, `🌿 BRASERO ${this.destroyedBraziers2DCount}/3`, true, '#ffd700');
-          this.triggerShalemBalloon(
-            `Ciudadano Despierto: «¡El humo dorado se disipa! ¡Rex Malphas recibe +${this.destroyedBraziers2DCount * 15}% daño!»`,
-            3800
-          );
+          this.destroyNarcoticBrazier2D(brazier, true);
         }
       }
     }
@@ -2046,7 +2092,8 @@ export class GameScene extends Phaser.Scene {
         if (curWpn.specialEffect === 'ECO_AQUELARRE' && (isHeavy || isFinisherCombo || counter.triggered) && enemy.isAlive()) {
           enemy.takeDamage(12);
           totalShownDmg += 12;
-          this.spawnAnimatedVfx(enemy.position.x, enemy.position.y - 26, 'fx_slash_abyss', 1.15, facing < 0);
+          const echoVfx = this.textures.exists('fx_dagger_vortex_echo') ? 'fx_dagger_vortex_echo' : 'fx_slash_abyss';
+          this.spawnAnimatedVfx(enemy.position.x, enemy.position.y - 26, echoVfx, 0.95, facing < 0);
           this.spawnDamageNumber(enemy.position.x, enemy.position.y - 54, '🌙 ECO DE LYRA +12', true, '#d999ff');
         }
 
@@ -2187,6 +2234,9 @@ export class GameScene extends Phaser.Scene {
         if (this.currentBoss.isFlameShieldActive && isHeavy) {
           this.destroyBossShieldAura();
           this.audio.playSfx('shield_break');
+          if (this.textures.exists('fx_shield_shatter_gold')) {
+            this.spawnAnimatedVfx(this.currentBoss.position.x, this.currentBoss.position.y - 38, 'fx_shield_shatter_gold', 1.1, false);
+          }
           this.triggerHitStop(110, this.bossSprite);
           this.cameras.main.shake(220, 0.02);
           this.spawnDamageNumber(this.currentBoss.position.x, this.currentBoss.position.y - 65, '¡ESCUDO ROTO!', true, '#ffd700');
@@ -2240,7 +2290,11 @@ export class GameScene extends Phaser.Scene {
           this.audio.playSfx('block');
         } else if (bossMod.shieldShatteredNow) {
           this.audio.playSfx('shield_break');
+          if (this.textures.exists('fx_shield_shatter_gold')) {
+            this.spawnAnimatedVfx(this.currentBoss.position.x, this.currentBoss.position.y - 38, 'fx_shield_shatter_gold', 1.15, false);
+          }
           this.currentBoss.interruptAttack(1600);
+          this.playAnimSafe(this.bossSprite, this.resolveBoss2DAnimKey(this.currentBoss.id, 'stun'), true);
         }
         if (bossMod.bonusCallout) {
           this.spawnDamageNumber(
@@ -2260,9 +2314,16 @@ export class GameScene extends Phaser.Scene {
             this.spawnDamageNumber(this.currentBoss.position.x + 18, this.currentBoss.position.y - 65, `+${extraDmg} SIN INCIENSO`, true, '#ffd700');
           }
         }
-        if (this.currentBoss.id === 'madre_morwenna' && prevPhase === BossPhaseType.PHASE_1 && this.currentBoss.phase === BossPhaseType.PHASE_2) {
-          this.playAnimSafe(this.bossSprite, 'morwenna_phase2_shockwave', true);
-          this.spawnAnimatedVfx(this.currentBoss.position.x, this.currentBoss.position.y - 35, 'fx_pyre_explosion', 1.1, false);
+        if (prevPhase === BossPhaseType.PHASE_1 && this.currentBoss.phase === BossPhaseType.PHASE_2) {
+          if (this.currentBoss.id === 'madre_morwenna') {
+            this.bossSpecialAnimLockMs2D = 720;
+            this.playAnimSafe(this.bossSprite, 'morwenna_phase2_shockwave', true);
+            this.spawnAnimatedVfx(this.currentBoss.position.x, this.currentBoss.position.y - 35, 'fx_pyre_explosion', 1.1, false);
+          } else if (this.currentBoss.id === 'rex_malphas' && this.anims.exists('malphas_phase2_transform')) {
+            this.bossSpecialAnimLockMs2D = 720;
+            this.playAnimSafe(this.bossSprite, 'malphas_phase2_transform', true);
+            this.spawnAnimatedVfx(this.currentBoss.position.x, this.currentBoss.position.y - 35, 'fx_slash_gold', 1.35, false);
+          }
         }
 
         if (isHeavy || isFinisherCombo || counter.triggered) {
@@ -2292,18 +2353,124 @@ export class GameScene extends Phaser.Scene {
     }
 
     // Reset to idle animation after attack completes
-    this.time.delayedCall(isHeavy ? 340 : 230, () => {
-      const idleAnim = isDisarmed
-        ? 'thomas_unarmed_idle'
-        : (this.player.id === 'thomas' ? 'thomas_idle' : 'khaterine_idle');
-      this.playAnimSafe(this.playerSprite, idleAnim);
+    const attackRecoveryMs = isAlbaGrisEquipped ? 440 : (isHeavy ? 340 : 250);
+    this.time.delayedCall(attackRecoveryMs, () => {
+      if (this.heroActionAnimLockMs2D <= 0) {
+        this.playAnimSafe(this.playerSprite, this.resolveActiveHeroIdleAnim2D());
+      }
       this.player.finishAttack();
     });
   }
 
-  /** Khaterine shoots a ranged Abyssal Arrow / Energy Bolt using khaterine_shoot_light/heavy and fx_arrow_abyssal. */
+  private resolveActiveHeroIdleAnim2D(): string {
+    const isDisarmed = this.player.disarmManager.isPlayerDisarmed();
+    if (this.player.id === 'thomas') {
+      if (isDisarmed) return 'thomas_unarmed_idle';
+      const curWpn = this.player.disarmManager.getCurrentWeapon();
+      if ((curWpn.id === 'alba_gris' || this.hasAlbaGrisAwakened) && this.anims.exists('thomas_alba_gris_idle')) {
+        return 'thomas_alba_gris_idle';
+      }
+      return 'thomas_idle';
+    }
+    return 'khaterine_idle';
+  }
+
+  /**
+   * Khaterine [T] / [Q] — *Eco del Aquelarre* (360° spinning Coven dagger vortex with Lyra's spectral silhouette).
+   */
+  private executeKhaterineEchoVortex2D(): void {
+    if (this.player.state === CharacterState.DEAD || this.isTransitioningAct) return;
+    if (this.khaterineEchoCooldownMs2D > 0) return;
+
+    this.khaterineEchoCooldownMs2D = 1600;
+    this.heroActionAnimLockMs2D = 520;
+    const animKey = this.anims.exists('khaterine_echo_vortex') ? 'khaterine_echo_vortex' : 'khaterine_dodge';
+    this.playAnimSafe(this.playerSprite, animKey, true);
+    this.audio.playDaggerVortex();
+    this.cameras.main.shake(170, 0.013);
+
+    const px = this.playerSprite.x;
+    const py = this.playerSprite.y;
+    const vortexRadiusX = 82;
+    const vortexRadiusY = 42;
+
+    const echoVortexVfx = this.textures.exists('fx_dagger_vortex_echo') ? 'fx_dagger_vortex_echo' : 'fx_slash_abyss';
+    this.spawnAnimatedVfx(px, py - 28, echoVortexVfx, 1.05, false);
+    this.spawnDamageNumber(px, py - 58, '✦ ¡ECO DEL AQUELARRE!', true, '#e0a3ff');
+
+    for (const prop of this.destructibleProps2D) {
+      if (!prop.broken && Math.abs(prop.x - px) <= vortexRadiusX && Math.abs(prop.y - py) <= vortexRadiusY) {
+        this.breakDestructibleProp2D(prop);
+      }
+    }
+
+    if (this.currentScenario === 4) {
+      for (const mirror of this.guiltMirrors2D) {
+        if (!mirror.shattered && Math.abs(mirror.spec.x - px) <= vortexRadiusX && Math.abs(mirror.spec.y - py) <= vortexRadiusY + 12) {
+          this.shatterGuiltMirror2D(mirror.spec.index);
+        }
+      }
+      for (const brazier of this.narcoticBraziers2D) {
+        if (!brazier.destroyed && Math.abs(brazier.x - px) <= vortexRadiusX && Math.abs(brazier.y - py) <= vortexRadiusY) {
+          this.destroyNarcoticBrazier2D(brazier, false);
+        }
+      }
+    }
+
+    for (const enemy of this.enemies) {
+      if (!enemy.isAlive()) continue;
+      if (Math.abs(enemy.position.x - px) <= vortexRadiusX && Math.abs(enemy.position.y - py) <= vortexRadiusY) {
+        const res = CombatUseCases.executeAttackOnEnemy(this.player, enemy, true);
+        enemy.damagePosture(28);
+        this.spawnDamageNumber(enemy.position.x, enemy.position.y - 36, res.damageDealt, true, '#e0a3ff');
+        const spr = this.enemySprites.get(enemy.id);
+        if (spr) {
+          if (!enemy.isAlive()) {
+            this.playAnimSafe(spr, this.getEnemyAnimKey(enemy.id, 'death', enemy.type), true);
+            this.tweens.add({
+              targets: spr,
+              alpha: 0,
+              delay: 320,
+              duration: 260,
+              onComplete: () => {
+                spr.destroy();
+                this.enemyShadows.get(enemy.id)?.destroy();
+                this.enemyShadows.delete(enemy.id);
+              }
+            });
+          } else {
+            this.playAnimSafe(spr, this.getEnemyAnimKey(enemy.id, 'stagger', enemy.type), true);
+          }
+        }
+      }
+    }
+
+    if (this.currentBoss && this.bossSprite && this.currentBoss.health > 0) {
+      if (Math.abs(this.currentBoss.position.x - px) <= vortexRadiusX + 14 && Math.abs(this.currentBoss.position.y - py) <= vortexRadiusY + 12) {
+        const res = CombatUseCases.executeAttackOnBoss(this.player, this.currentBoss, true, false);
+        this.currentBoss.posture = Math.max(0, this.currentBoss.posture - 26);
+        this.spawnDamageNumber(this.currentBoss.position.x, this.currentBoss.position.y - 52, res.damageDealt, true, '#e0a3ff');
+        if (this.currentBoss.health <= 0) {
+          this.handleBossDefeated();
+        }
+      }
+    }
+
+    this.time.delayedCall(510, () => {
+      if (this.player.id === 'khaterine' && this.player.state !== CharacterState.DEAD) {
+        this.playAnimSafe(this.playerSprite, this.resolveActiveHeroIdleAnim2D());
+      }
+    });
+  }
+
+  /** Khaterine shoots a ranged Abyssal Arrow / Energy Bolt using khaterine_shoot_light/heavy/fire/silver and fx_arrow_abyssal. */
   private castKhaterineSpell(isHeavy: boolean): void {
-    const shootAnim = isHeavy ? 'khaterine_shoot_heavy' : 'khaterine_shoot_light';
+    let shootAnim = isHeavy ? 'khaterine_shoot_heavy' : 'khaterine_shoot_light';
+    if (this.activeArrowType2D === 'fire' && this.anims.exists('khaterine_shoot_fire')) {
+      shootAnim = 'khaterine_shoot_fire';
+    } else if (this.activeArrowType2D === 'silver' && this.anims.exists('khaterine_shoot_silver')) {
+      shootAnim = 'khaterine_shoot_silver';
+    }
     this.playAnimSafe(this.playerSprite, shootAnim, true);
     this.audio.playSfx('dodge');
 
@@ -2322,14 +2489,22 @@ export class GameScene extends Phaser.Scene {
     });
     this.player.position = new Vector2(nextPlayerX, py);
 
-    // Official Animated Elemental/Abyssal Arrow Projectile (fx_arrow_abyssal tinted by activeArrowType2D)
+    // Official Animated Elemental/Abyssal Arrow Projectile (fx_arrow_fire_trail / fx_arrow_silver_trail / fx_arrow_abyssal)
     const arrowSpec = ARROW_SPECS_2D[this.activeArrowType2D];
-    const projectile = this.add.sprite(px + facing * 22, py - 28, 'fx_arrow_abyssal', 0)
+    const projTexKey =
+      this.activeArrowType2D === 'fire' && this.textures.exists('fx_arrow_fire_trail')
+        ? 'fx_arrow_fire_trail'
+        : this.activeArrowType2D === 'silver' && this.textures.exists('fx_arrow_silver_trail')
+          ? 'fx_arrow_silver_trail'
+          : 'fx_arrow_abyssal';
+    const projectile = this.add.sprite(px + facing * 22, py - 28, projTexKey, 0)
       .setFlipX(facing < 0)
-      .setScale(isHeavy ? 1.25 : 0.98)
-      .setTint(arrowSpec.tint)
+      .setScale(isHeavy ? 1.2 : 1.0)
       .setDepth(py + 3);
-    this.playAnimSafe(projectile, 'fx_arrow_abyssal');
+    if (projTexKey === 'fx_arrow_abyssal') {
+      projectile.setTint(arrowSpec.tint);
+    }
+    this.playAnimSafe(projectile, projTexKey);
 
     const travelDist = isHeavy ? 320 : 250;
     const targetX = clampWorldX2D(px + facing * travelDist, 20);
@@ -2379,12 +2554,7 @@ export class GameScene extends Phaser.Scene {
           for (const brazier of this.narcoticBraziers2D) {
             if (!brazier.destroyed && Math.hypot(brazier.x - currentX, brazier.y - (currentY + 18)) < 36) {
               hasHit = true;
-              brazier.destroyed = true;
-              this.destroyedBraziers2DCount = Math.min(3, this.destroyedBraziers2DCount + 1);
-              this.spawnAnimatedVfx(brazier.x, brazier.y - 20, 'fx_pyre_explosion', 0.9, false);
-              this.audio.playCombatHit(true);
-              brazier.sprite.destroy();
-              this.spawnDamageNumber(brazier.x, brazier.y - 40, `🌿 BRASERO ${this.destroyedBraziers2DCount}/3`, true, '#ffd700');
+              this.destroyNarcoticBrazier2D(brazier, false);
               projectile.destroy();
               return;
             }
@@ -2506,7 +2676,11 @@ export class GameScene extends Phaser.Scene {
         this.audio.playSfx('block');
       } else if (rangedBossMod.shieldShatteredNow) {
         this.audio.playSfx('shield_break');
+        if (this.textures.exists('fx_shield_shatter_gold')) {
+          this.spawnAnimatedVfx(this.currentBoss.position.x, this.currentBoss.position.y - 38, 'fx_shield_shatter_gold', 1.15, false);
+        }
         this.currentBoss.interruptAttack(1600);
+        this.playAnimSafe(this.bossSprite, this.resolveBoss2DAnimKey(this.currentBoss.id, 'stun'), true);
       }
       if (rangedBossMod.bonusCallout) {
         this.spawnDamageNumber(
@@ -2518,9 +2692,16 @@ export class GameScene extends Phaser.Scene {
         );
       }
 
-      if (this.currentBoss.id === 'madre_morwenna' && prevPhase === BossPhaseType.PHASE_1 && this.currentBoss.phase === BossPhaseType.PHASE_2) {
-        this.playAnimSafe(this.bossSprite, 'morwenna_phase2_shockwave', true);
-        this.spawnAnimatedVfx(this.currentBoss.position.x, this.currentBoss.position.y - 35, 'fx_pyre_explosion', 1.1, false);
+      if (prevPhase === BossPhaseType.PHASE_1 && this.currentBoss.phase === BossPhaseType.PHASE_2) {
+        if (this.currentBoss.id === 'madre_morwenna') {
+          this.bossSpecialAnimLockMs2D = 720;
+          this.playAnimSafe(this.bossSprite, 'morwenna_phase2_shockwave', true);
+          this.spawnAnimatedVfx(this.currentBoss.position.x, this.currentBoss.position.y - 35, 'fx_pyre_explosion', 1.1, false);
+        } else if (this.currentBoss.id === 'rex_malphas' && this.anims.exists('malphas_phase2_transform')) {
+          this.bossSpecialAnimLockMs2D = 720;
+          this.playAnimSafe(this.bossSprite, 'malphas_phase2_transform', true);
+          this.spawnAnimatedVfx(this.currentBoss.position.x, this.currentBoss.position.y - 35, 'fx_slash_gold', 1.35, false);
+        }
       }
       const damageCol = this.currentBoss.isFlameShieldActive && !arrowSpec.piercesFlameShield ? '#ffaa44' : arrowSpec.popupColor;
       const label = this.currentBoss.isFlameShieldActive && !arrowSpec.piercesFlameShield ? `${shownBossDmg} [ESCUDO]` : shownBossDmg;
@@ -2607,16 +2788,26 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  /** Thomas swings Alba Gris with a piercing wave of holy and dark light. */
+  /** Thomas swings Alba Gris with a piercing wave of holy and dark light (`fx_alba_gris_bisect`). */
   private castAlbaGrisWave(px: number, py: number, facing: number, isHeavy: boolean): void {
     this.audio.playHealingEmber();
 
+    if (this.textures.exists('fx_alba_gris_bisect')) {
+      this.spawnAnimatedVfx(px + facing * 42, py - 32, 'fx_alba_gris_bisect', isHeavy ? 1.1 : 0.92, facing < 0);
+    }
+
     // Sacred Wave of Light and Shadow
-    const wave = this.add.image(px + facing * 25, py - 25, 'particle_slash_heavy')
-      .setScale(facing > 0 ? 1.4 : -1.4, 1.4)
-      .setTint(0xfff8d6)
+    const waveTex = this.textures.exists('fx_alba_gris_bisect') ? 'fx_alba_gris_bisect' : 'particle_slash_heavy';
+    const wave = this.add.sprite(px + facing * 25, py - 28, waveTex, 0)
+      .setScale(isHeavy ? 1.1 : 0.9)
+      .setFlipX(facing < 0)
       .setAlpha(0.95)
       .setDepth(py + 3);
+    if (waveTex === 'fx_alba_gris_bisect') {
+      this.playAnimSafe(wave, 'fx_alba_gris_bisect', true);
+    } else {
+      wave.setTint(0xfff8d6);
+    }
 
     const targetX = clampWorldX2D(px + facing * 260, 20);
     this.tweens.add({
@@ -2669,7 +2860,8 @@ export class GameScene extends Phaser.Scene {
       this.unlockedWeaponIds.push('alba_gris');
     }
     const albaGris = Weapon.createAlbaGris();
-    this.player.disarmManager.setEquippedPrimary(albaGris);
+    const thomasChar = this.player.id === 'thomas' ? this.player : this.allyChar;
+    thomasChar.disarmManager.setEquippedPrimary(albaGris);
     this.audio.playHealingEmber();
 
     const banner = this.add.text(vpX2D(320), vpY2D(95), '✦ ¡ESPADA SAGRADA ALBA GRIS FORJADA! ✦\n«Fuego Negro y Gota de Luz Divina Unidos»', {
@@ -2684,24 +2876,31 @@ export class GameScene extends Phaser.Scene {
       fontStyle: 'bold'
     }).setOrigin(0.5).setDepth(450).setScrollFactor(0);
 
-    // Phase 3 Act V: Transform Shalem into his True Form — Abyssal Obsidian & Gold Lion (`shalem_lion_2d`)
+    // Phase 3 Act V: Transform Shalem into his True Form — Abyssal Obsidian & Gold Lion (`shalem_lion_*` 96x96)
     if (this.currentScenario === 5 && this.shalemSprite) {
       this.isShalemLion2DActive = true;
       this.shalemLion2DTimer = 1.5;
-      const lionTex = this.textures.exists('shalem_lion_idle') ? 'shalem_lion_idle' : 'shalem_lion_2d';
+      this.shalemLionActionLockMs2D = 550;
+      const lionTex = this.textures.exists('shalem_lion_roar')
+        ? 'shalem_lion_roar'
+        : (this.textures.exists('shalem_lion_idle') ? 'shalem_lion_idle' : 'shalem_lion_2d');
       if (this.textures.exists(lionTex)) {
         this.shalemSprite.clearTint();
         this.shalemSprite.setTexture(lionTex, 0);
-        this.normalizeSprite(this.shalemSprite, 74, 74, 0.5, 0.92);
-        this.playAnimSafe(
-          this.shalemSprite,
-          this.anims.exists('shalem_lion_idle') ? 'shalem_lion_idle' : 'shalem_lion_2d_idle',
-          true
-        );
+        this.shalemSprite.setScale(1);
+        this.normalizeSprite(this.shalemSprite, 96, 96, 0.5, 0.958333);
+        const roarOrIdle = this.anims.exists('shalem_lion_roar')
+          ? 'shalem_lion_roar'
+          : (this.anims.exists('shalem_lion_idle') ? 'shalem_lion_idle' : 'shalem_lion_2d_idle');
+        this.playAnimSafe(this.shalemSprite, roarOrIdle, true);
       }
       this.spawnAnimatedVfx(this.shalemSprite.x, this.shalemSprite.y - 24, 'fx_pyre_explosion', 1.15, false);
       this.spawnDamageNumber(this.shalemSprite.x, this.shalemSprite.y - 60, '✦ ¡SHALEM: LEÓN ABISMAL!', true, '#ffd700');
       this.triggerShalemBalloon('✦ ¡SHALEM ROMPE SU PACTO: LEÓN ABISMAL! ¡Desgarrará a Astaroth cada 3s (-45 HP)!', 4800);
+    }
+
+    if (this.player.id === 'thomas' && this.anims.exists('thomas_alba_gris_idle')) {
+      this.playAnimSafe(this.playerSprite, 'thomas_alba_gris_idle', true);
     }
 
     this.tweens.add({
@@ -2714,17 +2913,28 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  /** Phase 2 Act III: Spawns Martín el Armero & Tobías el Leñador to flank Captain Áureo Vane in 2.5D. */
+  /** Phase 2 Act III: Spawns Martín el Armero & Tobías el Acólito using their dedicated Block B pixel-art sheets. */
   private spawnBridgeAllies2D(): void {
     if (this.martinSprite || this.tobiasSprite) return;
-    const baseKey = this.textures.exists('thomas_idle') ? 'thomas_idle' : this.playerSprite.texture.key;
-    this.martinSprite = this.normalizeSprite(this.add.sprite(220, 232, baseKey, 0), 46, 56, 0.5, 0.95)
-      .setTint(0xa3ffc7)
+    const martinKey = this.textures.exists('npc_martin_prisoner') ? 'npc_martin_prisoner' : 'thomas_idle';
+    const tobiasKey = this.textures.exists('npc_tobias_acolyte') ? 'npc_tobias_acolyte' : 'thomas_idle';
+
+    this.martinSprite = this.normalizeSprite(this.add.sprite(220, 232, martinKey, 0), 64, 64, 0.5, 0.916667)
       .setDepth(232);
-    this.tobiasSprite = this.normalizeSprite(this.add.sprite(245, 276, baseKey, 0), 46, 56, 0.5, 0.95)
-      .setTint(0x88ddff)
+    if (!this.textures.exists('npc_martin_prisoner')) {
+      this.martinSprite.setTint(0xa3ffc7);
+    }
+    this.playAnimSafe(this.martinSprite, martinKey);
+
+    this.tobiasSprite = this.normalizeSprite(this.add.sprite(245, 276, tobiasKey, 0), 48, 48, 0.5, 0.916667)
       .setDepth(276);
+    if (!this.textures.exists('npc_tobias_acolyte')) {
+      this.tobiasSprite.setTint(0x88ddff);
+    }
+    this.playAnimSafe(this.tobiasSprite, tobiasKey);
+
     this.bridgeAlliesAttackTimer2D = 1.2;
+    this.martinAttackAnimLockMs2D = 0;
     this.spawnDamageNumber(235, 200, '⚔ ¡MARTÍN Y TOBÍAS SE UNEN AL COMBATE!', true, '#a3ffc7');
   }
 
@@ -3064,6 +3274,10 @@ export class GameScene extends Phaser.Scene {
 
   private playAnimSafe(sprite: Phaser.GameObjects.Sprite | undefined, animKey: string, forceRestart: boolean = false): void {
     if (!sprite || !sprite.active) return;
+    const origin = getVisualPackAnimOrigin(animKey);
+    if (origin) {
+      sprite.setOrigin(origin[0], origin[1]);
+    }
     if (this.anims.exists(animKey)) {
       if (forceRestart || !sprite.anims.isPlaying || sprite.anims.currentAnim?.key !== animKey) {
         sprite.play(animKey, !forceRestart);
@@ -3102,7 +3316,45 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private getEnemyAnimKey(enemyId: string, action: 'patrol' | 'windup' | 'attack' | 'stagger' | 'death'): string {
+  private getEnemyAnimKey(
+    enemyId: string,
+    action: 'patrol' | 'windup' | 'attack' | 'stagger' | 'death',
+    enemyType?: string
+  ): string {
+    if (enemyType === 'root_prowler' || enemyId.startsWith('root_prowler')) {
+      const map = {
+        patrol: this.anims.exists('root_prowler_patrol') ? 'root_prowler_patrol' : 'hound_patrol',
+        windup: this.anims.exists('root_prowler_alert') ? 'root_prowler_alert' : 'hound_windup',
+        attack: this.anims.exists('root_prowler_pounce') ? 'root_prowler_pounce' : 'hound_bite',
+        stagger: this.anims.exists('root_prowler_stun') ? 'root_prowler_stun' : 'hound_stagger',
+        death: this.anims.exists('root_prowler_death') ? 'root_prowler_death' : 'hound_death'
+      };
+      return map[action];
+    }
+    if (
+      enemyType === 'pyre_inquisitor' ||
+      enemyId.startsWith('inquisitor') ||
+      enemyId.startsWith('shield_knight')
+    ) {
+      const map = {
+        patrol: this.anims.exists('inquisitor_walk') ? 'inquisitor_walk' : 'skeleton_patrol',
+        windup: this.anims.exists('inquisitor_shield_block') ? 'inquisitor_shield_block' : 'skeleton_alert',
+        attack: this.anims.exists('inquisitor_mace_swing') ? 'inquisitor_mace_swing' : 'skeleton_claymore_slash',
+        stagger: this.anims.exists('inquisitor_stun') ? 'inquisitor_stun' : 'skeleton_parried',
+        death: this.anims.exists('inquisitor_death') ? 'inquisitor_death' : 'skeleton_finisher_shatter'
+      };
+      return map[action];
+    }
+    if (enemyType === 'golden_guard' || enemyId.startsWith('guard')) {
+      const map = {
+        patrol: this.anims.exists('sun_paladin_patrol') ? 'sun_paladin_patrol' : 'zealot_patrol',
+        windup: this.anims.exists('sun_paladin_patrol') ? 'sun_paladin_patrol' : 'zealot_alert',
+        attack: this.anims.exists('sun_paladin_slash') ? 'sun_paladin_slash' : 'zealot_chain_whip',
+        stagger: this.anims.exists('sun_paladin_patrol') ? 'sun_paladin_patrol' : 'zealot_alert',
+        death: 'zealot_death'
+      };
+      return map[action];
+    }
     if (enemyId.startsWith('ash')) {
       const map = {
         patrol: 'hound_patrol',
@@ -3123,7 +3375,7 @@ export class GameScene extends Phaser.Scene {
       };
       return map[action];
     }
-    if (enemyId.startsWith('zealot') || enemyId.startsWith('guard')) {
+    if (enemyId.startsWith('zealot')) {
       const map = {
         patrol: 'zealot_patrol',
         windup: 'zealot_alert',
@@ -3189,17 +3441,46 @@ export class GameScene extends Phaser.Scene {
       this.bossMarkerTween = undefined;
     }
 
+    const defeatedBossId = this.currentBoss.id;
+    const deathXForDawn = this.bossSprite ? clampWorldX2D(this.bossSprite.x, 80) : 545;
+    const deathYForDawn = this.bossSprite ? clampWorldY2D(this.bossSprite.y) : 260;
+
     if (this.bossSprite) {
-      if (this.currentBoss.id === 'madre_morwenna') {
-        this.playAnimSafe(this.bossSprite, 'morwenna_purified', true);
+      this.bossSprite.clearTint();
+      this.playAnimSafe(this.bossSprite, this.resolveBoss2DAnimKey(defeatedBossId, 'death'), true);
+      const deathVfx =
+        defeatedBossId === 'astaroth' && this.textures.exists('fx_black_sun_collapse')
+          ? 'fx_black_sun_collapse'
+          : 'fx_pyre_explosion';
+      this.spawnAnimatedVfx(this.bossSprite.x, this.bossSprite.y - 38, deathVfx, 1.25, false);
+
+      // Act V Astaroth: after `astaroth_purified_collapse` (0..7), manifest `astaroth_dawn_birth` (0..5 once -> 4..5 pulse)!
+      if (defeatedBossId === 'astaroth' && this.textures.exists('astaroth_dawn_birth')) {
+        this.time.delayedCall(760, () => {
+          if (!this.scene.isActive() || this.currentScenario !== 5) return;
+          this.dawnBirthSprite2D?.destroy();
+          this.dawnBirthSprite2D = this.normalizeSprite(
+            this.add.sprite(deathXForDawn, deathYForDawn, 'astaroth_dawn_birth', 0),
+            160,
+            160,
+            0.5,
+            0.925
+          ).setDepth(deathYForDawn + 1);
+          this.playAnimSafe(this.dawnBirthSprite2D, 'astaroth_dawn_birth', true);
+          this.dawnBirthSprite2D.once('animationcomplete', () => {
+            if (this.dawnBirthSprite2D?.active && this.anims.exists('astaroth_dawn_pulse')) {
+              this.playAnimSafe(this.dawnBirthSprite2D, 'astaroth_dawn_pulse', true);
+            }
+          });
+        });
       }
-      this.spawnAnimatedVfx(this.bossSprite.x, this.bossSprite.y - 30, 'fx_pyre_explosion', 1.25, false);
+
       this.tweens.add({
         targets: this.bossSprite,
         alpha: 0,
-        y: this.bossSprite.y + 15,
-        delay: 350,
-        duration: 750,
+        y: this.bossSprite.y + 8,
+        delay: 780,
+        duration: 520,
         onComplete: () => {
           this.bossSprite?.destroy();
           this.bossSprite = undefined;
@@ -3259,12 +3540,13 @@ export class GameScene extends Phaser.Scene {
 
     if (this.currentScenario === 1) {
 
-      // Spawn dropped Lamento de Oakhaven item right where Morwenna fell (normalized to 34x34)
+      // Spawn dropped Lamento de Oakhaven item right where Morwenna fell (crisp 32x32 icon_oakhaven_lament)
+      const censerTex = this.textures.exists('icon_oakhaven_lament') ? 'icon_oakhaven_lament' : 'lamento_oakhaven';
       this.droppedCenserShadow = this.add.ellipse(bossDeathX, bossDeathY, 24, 6, 0x000000, 0.5).setDepth(bossDeathY - 1);
       this.droppedCenserSprite = this.normalizeSprite(
-        this.add.image(bossDeathX, bossDeathY, 'lamento_oakhaven'),
-        34,
-        34,
+        this.add.image(bossDeathX, bossDeathY, censerTex),
+        32,
+        32,
         0.5,
         1
       ).setDepth(bossDeathY);
@@ -3869,7 +4151,7 @@ export class GameScene extends Phaser.Scene {
         tip: '«Consejo de Shalem: El Padre Cedric te entregará el Rosario de Madera y la Tablilla I de la profecía si hablas con él con [E].»'
       },
       2: {
-        image: 'loading_concept_art',
+        image: 'loading_belltower_crucible',
         title: 'ACTO II — EL CAMPANARIO Y EL GRANERO DEL SUR',
         story: '«Elowen resiste el tormento de la sal gruesa en lo alto del campanario. Khaterine recupera las hojas curvas del Colmillo del Sauce Negro bajo la losa del granero. Ha llegado el momento de quebrar el asedio de la torre.»',
         tip: '«Consejo de Shalem: Habla con Elowen en su celda con [E]. Su pájaro de madera contiene el mensaje de la rebelión.»'
@@ -3887,13 +4169,13 @@ export class GameScene extends Phaser.Scene {
         tip: '«Consejo de Shalem: El Decreto Real de Malphas parece invencible... ¡Resiste sus embates hasta quebrar sus reflejos!»'
       },
       5: {
-        image: 'loading_shalem_wall',
+        image: 'loading_inverted_cathedral',
         title: 'ACTO V — LA CATEDRAL INVERTIDA: EL SOL DEL ABISMO',
         story: '«El Rex Malphas ha sido derribado y las leyes del mundo colapsan. Ante ellos se abre la sima cósmica hacia la Catedral Invertida: el templo sacrílego donde el demonio primordial Astaroth aguarda su manifestación definitiva.»',
         tip: '«Shalem: Acércate al Altar con [E] para elegir tu destino y forjar Alba Gris.»'
       },
       6: {
-        image: 'loading_pyre_remains',
+        image: 'loading_first_dawn_oakhaven',
         title: 'EPÍLOGO — EL PRIMER AMANECER EN LA COLINA DEL VIEJO ROBLE',
         story: '«El Sol Negro se ha extinguido para siempre. Sobre los tejados de Oakhaven se alza el primer amanecer cálido en dieciocho inviernos, y dieciséis flores blancas brotan al pie del Viejo Roble.»',
         tip: '«Camina en paz por Oakhaven, conversa con Elowen, Cedric, Khaterine y Shalem con [E], o avanza al Arco Dorado para ver los créditos.»'
@@ -3953,7 +4235,10 @@ export class GameScene extends Phaser.Scene {
       latestDrop.position = new Vector2(impactX, clampWorldY2D(this.playerSprite.y));
     }
 
-    const proj = this.add.image(thrownX, thrownY, 'icon_thrown_sword').setScale(1.3).setDepth(thrownY);
+    const thrownWpnId = latestDrop ? latestDrop.weapon.id : 'short_sword';
+    const preferredThrownIcon = resolveWeaponIconKey2D(thrownWpnId);
+    const thrownIconKey = this.textures.exists(preferredThrownIcon) ? preferredThrownIcon : 'icon_thrown_sword';
+    const proj = this.add.image(thrownX, thrownY, thrownIconKey).setDisplaySize(22, 22).setDepth(thrownY);
     proj.setFlipX(dir < 0);
 
     this.tweens.add({
@@ -3989,6 +4274,9 @@ export class GameScene extends Phaser.Scene {
             this.currentBoss.posture = 0;
             this.currentBoss.state = 'STUNNED';
             this.currentBoss.interruptAttack(2200);
+            if (this.bossSprite) {
+              this.playAnimSafe(this.bossSprite, this.resolveBoss2DAnimKey(this.currentBoss.id, 'stun'), true);
+            }
             this.audio.playCombatHit(true);
             this.cameras.main.shake(260, 0.02);
             this.spawnAnimatedVfx(this.currentBoss.position.x, this.currentBoss.position.y - 30, 'fx_pyre_explosion', 1.25, false);
@@ -4061,9 +4349,14 @@ export class GameScene extends Phaser.Scene {
     }
     this.shalemSprite.setDepth(this.shalemSprite.y);
     this.shalemShadow.setPosition(this.shalemSprite.x, this.shalemSprite.y).setDepth(this.shalemSprite.y - 1);
+    if (this.shalemLionActionLockMs2D > 0) {
+      this.shalemLionActionLockMs2D = Math.max(0, this.shalemLionActionLockMs2D - _delta);
+    }
     if (this.isShalemLion2DActive) {
-      const lionIdle = this.anims.exists('shalem_lion_idle') ? 'shalem_lion_idle' : 'shalem_lion_2d_idle';
-      this.playAnimSafe(this.shalemSprite, lionIdle);
+      if (this.shalemLionActionLockMs2D <= 0) {
+        const lionIdle = this.anims.exists('shalem_lion_idle') ? 'shalem_lion_idle' : 'shalem_lion_2d_idle';
+        this.playAnimSafe(this.shalemSprite, lionIdle);
+      }
     } else if (catDist > 2.5) {
       this.playAnimSafe(this.shalemSprite, 'shalem_walk');
     } else {
@@ -4116,6 +4409,10 @@ export class GameScene extends Phaser.Scene {
     this.player.heal(healAmt);
     this.player.stats.restorePosture(25);
     this.audio.playHealingEmber();
+    if (this.player.id === 'thomas' && this.anims.exists('thomas_throw_flask')) {
+      this.heroActionAnimLockMs2D = 430;
+      this.playAnimSafe(this.playerSprite, 'thomas_throw_flask', true);
+    }
     this.playerSprite.setTint(0x88ffaa);
     this.time.delayedCall(200, () => this.playerSprite?.clearTint());
     this.spawnDamageNumber(this.playerSprite.x, this.playerSprite.y - 48, healAmt, false, '#7ef5a6');
@@ -4124,7 +4421,16 @@ export class GameScene extends Phaser.Scene {
   private syncEnemyHealthBar(enemy: Enemy, sprite: Phaser.GameObjects.Sprite): void {
     let bar = this.enemyHpBars.get(enemy.id);
     const barW = 36;
-    const headOffset = enemy.type === 'ash_prowler' ? 40 : 54;
+    const headOffset =
+      enemy.type === 'pyre_inquisitor'
+        ? 86
+        : enemy.type === 'golden_guard'
+          ? 62
+          : enemy.type === 'root_prowler'
+            ? 56
+            : enemy.type === 'ash_prowler'
+              ? 40
+              : 54;
     const bx = sprite.x;
     const by = sprite.y - headOffset;
 
@@ -4228,7 +4534,15 @@ export class GameScene extends Phaser.Scene {
       // Handle Telegraphed Strike completion
       if (shouldStrike) {
         this.clearEnemyWarning(enemy.id);
-        this.playAnimSafe(sprite, this.getEnemyAnimKey(enemy.id, 'attack'), true);
+        let strikeAnim = this.getEnemyAnimKey(enemy.id, 'attack', enemy.type);
+        if (
+          (enemy.type === 'pyre_inquisitor' || enemy.id.startsWith('inquisitor') || enemy.id.startsWith('shield_knight')) &&
+          this.anims.exists('inquisitor_holy_slam') &&
+          Math.random() < 0.45
+        ) {
+          strikeAnim = 'inquisitor_holy_slam';
+        }
+        this.playAnimSafe(sprite, strikeAnim, true);
 
         if (dist <= 48) {
           // Check for Perfect Parry!
@@ -4302,7 +4616,11 @@ export class GameScene extends Phaser.Scene {
         enemy.position = new Vector2(newX, newY);
         const enemyScale = computeDepthScale2D(newY);
         sprite.setPosition(newX, newY).setDepth(newY).setScale(enemyScale, enemyScale);
-        this.playAnimSafe(sprite, this.getEnemyAnimKey(enemy.id, 'patrol'));
+        const patrolAnim =
+          (enemy.type === 'root_prowler' || enemy.id.startsWith('root_prowler')) && dist < 185 && this.anims.exists('root_prowler_run')
+            ? 'root_prowler_run'
+            : this.getEnemyAnimKey(enemy.id, 'patrol', enemy.type);
+        this.playAnimSafe(sprite, patrolAnim);
         if (shadow) shadow.setPosition(newX, newY).setDepth(newY - 1).setScale(enemyScale);
       } else if (dist <= 38 && enemy.attackCooldown <= 0 && (enemy.state === 'IDLE' || enemy.state === 'MOVING')) {
         // Start Telegraphed Attack Wind-up (Pilar 1: 450ms reaction window!)
@@ -4310,19 +4628,26 @@ export class GameScene extends Phaser.Scene {
         sprite.setTint(0xff2222);
         this.audio.playSfx('warning');
         this.showEnemyWarning(enemy.id, sprite.x, sprite.y - 42);
-        this.playAnimSafe(sprite, this.getEnemyAnimKey(enemy.id, 'windup'), true);
+        this.playAnimSafe(sprite, this.getEnemyAnimKey(enemy.id, 'windup', enemy.type), true);
       }
     }
 
     // Update Target Focus Reticle
     if (this.targetFocusMarker) {
       if (closestAlignedEnemy) {
-        this.targetFocusMarker.setPosition(closestAlignedEnemy.position.x, closestAlignedEnemy.position.y - 48).setVisible(true);
+        const focusOff = closestAlignedEnemy.type === 'pyre_inquisitor' ? 76 : 50;
+        this.targetFocusMarker.setPosition(closestAlignedEnemy.position.x, closestAlignedEnemy.position.y - focusOff).setVisible(true);
       } else if (this.currentBoss && this.bossSprite && this.currentBoss.health > 0) {
         const isBossAligned = Math.abs(this.bossSprite.y - playerY) <= 32;
         const bdxToPlayer = (this.currentBoss.position.x - playerX) * facing;
         if (isBossAligned && bdxToPlayer > 0 && bdxToPlayer <= 160) {
-          this.targetFocusMarker.setPosition(this.bossSprite.x, this.bossSprite.y - 65).setVisible(true);
+          const bossFocusOff =
+            this.currentBoss.id === 'astaroth'
+              ? 130
+              : this.currentBoss.id === 'rex_malphas'
+                ? 98
+                : 82;
+          this.targetFocusMarker.setPosition(this.bossSprite.x, this.bossSprite.y - bossFocusOff).setVisible(true);
         } else {
           this.targetFocusMarker.setVisible(false);
         }
@@ -4392,8 +4717,15 @@ export class GameScene extends Phaser.Scene {
     this.updateFlamePillars(delta);
     this.updateUniqueBossMechanics2D(delta, aliveEnemies);
 
-    // Phase 2 Act III: Active Combat Allies Martín & Tobías flank Captain Áureo Vane (-15 HP every 2.5s)
+    if (this.bossSpecialAnimLockMs2D > 0) {
+      this.bossSpecialAnimLockMs2D = Math.max(0, this.bossSpecialAnimLockMs2D - delta);
+    }
+
+    // Phase 2 Act III: Active Combat Allies Martín & Tobías flank Captain Áureo Vane (-18 HP every 2.8s)
     if (this.currentScenario === 3 && this.martinSprite && this.tobiasSprite && this.currentBoss.health > 0) {
+      if (this.martinAttackAnimLockMs2D > 0) {
+        this.martinAttackAnimLockMs2D = Math.max(0, this.martinAttackAnimLockMs2D - delta);
+      }
       const targetMartinX = this.bossSprite.x - 44;
       const targetMartinY = Phaser.Math.Clamp(this.bossSprite.y - 16, 208, 310);
       const targetTobiasX = this.bossSprite.x - 54;
@@ -4402,16 +4734,24 @@ export class GameScene extends Phaser.Scene {
       this.martinSprite.y = Phaser.Math.Linear(this.martinSprite.y, targetMartinY, 0.05);
       this.martinSprite.setFlipX(computeFacingFlipX(this.bossSprite.x - this.martinSprite.x, this.martinSprite.flipX, 4));
       this.martinSprite.setDepth(this.martinSprite.y);
-      this.playAnimSafe(this.martinSprite, 'thomas_walk');
+      if (this.martinAttackAnimLockMs2D <= 0) {
+        const martinIdleKey = this.anims.exists('npc_martin_prisoner') ? 'npc_martin_prisoner' : 'thomas_walk';
+        this.playAnimSafe(this.martinSprite, martinIdleKey);
+      }
       this.tobiasSprite.x = Phaser.Math.Linear(this.tobiasSprite.x, targetTobiasX, 0.05);
       this.tobiasSprite.y = Phaser.Math.Linear(this.tobiasSprite.y, targetTobiasY, 0.05);
       this.tobiasSprite.setFlipX(computeFacingFlipX(this.bossSprite.x - this.tobiasSprite.x, this.tobiasSprite.flipX, 4));
       this.tobiasSprite.setDepth(this.tobiasSprite.y);
-      this.playAnimSafe(this.tobiasSprite, 'thomas_walk');
+      const tobiasIdleKey = this.anims.exists('npc_tobias_acolyte') ? 'npc_tobias_acolyte' : 'thomas_walk';
+      this.playAnimSafe(this.tobiasSprite, tobiasIdleKey);
 
       this.bridgeAlliesAttackTimer2D += delta / 1000;
       if (this.bridgeAlliesAttackTimer2D >= 2.8) {
         this.bridgeAlliesAttackTimer2D = 0;
+        if (this.anims.exists('npc_martin_attack')) {
+          this.martinAttackAnimLockMs2D = 440;
+          this.playAnimSafe(this.martinSprite, 'npc_martin_attack', true);
+        }
         this.currentBoss.takeDamage(18);
         this.audio.playCombatHit(false);
         this.spawnDamageNumber(this.bossSprite.x, this.bossSprite.y - 62, '⚔ ¡MARTÍN Y TOBÍAS! -18', true, '#a3ffc7');
@@ -4422,13 +4762,15 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    // Phase 3 Act V: Abyssal Lion Shalem strikes Astaroth every 3.0s (-45 HP)
+    // Phase 3 Act V: Abyssal Lion Shalem strikes Astaroth every 3.0s (-45 HP) with real `shalem_lion_pounce`
     if (this.currentScenario === 5 && this.isShalemLion2DActive && this.currentBoss.health > 0) {
       this.shalemLion2DTimer += delta / 1000;
       if (this.shalemLion2DTimer >= 3.0) {
         this.shalemLion2DTimer = 0;
         if (this.shalemSprite) {
-          this.playAnimSafe(this.shalemSprite, 'shalem_lion_2d_attack', true);
+          this.shalemLionActionLockMs2D = 460;
+          const lionAttack = this.anims.exists('shalem_lion_pounce') ? 'shalem_lion_pounce' : 'shalem_lion_2d_attack';
+          this.playAnimSafe(this.shalemSprite, lionAttack, true);
         }
         this.currentBoss.takeDamage(45);
         this.audio.playCombatHit(true);
@@ -4444,7 +4786,14 @@ export class GameScene extends Phaser.Scene {
     // Handle Telegraphed Boss Strike completion
     if (shouldStrike) {
       this.clearBossWarning();
-      this.playAnimSafe(this.bossSprite, this.resolveBoss2DAnimKey(this.currentBoss.id, 'attack'), true);
+      this.bossAlternateStrikeToggle2D = !this.bossAlternateStrikeToggle2D;
+      let bossAttackAnim = this.resolveBoss2DAnimKey(this.currentBoss.id, 'attack');
+      if (this.currentBoss.id === 'capitan_aureo' && this.bossAlternateStrikeToggle2D && this.anims.exists('captain_vane_shield_bash')) {
+        bossAttackAnim = 'captain_vane_shield_bash';
+      } else if (this.currentBoss.id === 'astaroth' && this.bossAlternateStrikeToggle2D && this.anims.exists('astaroth_meteor_storm')) {
+        bossAttackAnim = 'astaroth_meteor_storm';
+      }
+      this.playAnimSafe(this.bossSprite, bossAttackAnim, true);
 
       if (dist < 85) {
         // Check for Perfect Parry against Boss!
@@ -4452,6 +4801,7 @@ export class GameScene extends Phaser.Scene {
         if (isParry) {
           this.triggerPerfectParry(this.bossSprite.x, this.bossSprite.y, true);
           this.currentBoss.interruptAttack(1400);
+          this.playAnimSafe(this.bossSprite, this.resolveBoss2DAnimKey(this.currentBoss.id, 'stun'), true);
           this.bossSprite.setTint(0x77aaff);
           return;
         }
@@ -4506,16 +4856,24 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
-    // During Recovery or Stunned: boss cannot move
-    if (this.currentBoss.state === 'RECOVERY' || this.currentBoss.state === 'STUNNED') {
+    // During Recovery or Stunned: boss cannot move (play stun animation while stunned)
+    if (this.currentBoss.state === 'STUNNED') {
+      this.playAnimSafe(this.bossSprite, this.resolveBoss2DAnimKey(this.currentBoss.id, 'stun'));
+      return;
+    }
+    if (this.currentBoss.state === 'RECOVERY') {
       return;
     }
 
-    // Keep ALL 5 Act bosses looping their dedicated idle/patrol animation cleanly
-    this.playAnimSafe(this.bossSprite, this.resolveBoss2DAnimKey(this.currentBoss.id, 'idle'));
+    const isBossAdvancing = (aliveEnemies === 0 || this.currentBoss.phase === BossPhaseType.PHASE_2) && dist > 65;
+
+    // Keep ALL 5 Act bosses playing walk/march while advancing or idle while holding position
+    if (this.bossSpecialAnimLockMs2D <= 0) {
+      this.playAnimSafe(this.bossSprite, this.resolveBoss2DAnimKey(this.currentBoss.id, isBossAdvancing ? 'walk' : 'idle'));
+    }
 
     // When minions are defeated or boss engages: advance in 2.5D!
-    if ((aliveEnemies === 0 || this.currentBoss.phase === BossPhaseType.PHASE_2) && dist > 65) {
+    if (isBossAdvancing) {
       const speedX = (this.currentBoss.phase === BossPhaseType.PHASE_2 ? 55 : 40) * (delta / 1000);
       const speedY = (this.currentBoss.phase === BossPhaseType.PHASE_2 ? 35 : 26) * (delta / 1000);
 
@@ -4946,12 +5304,47 @@ export class GameScene extends Phaser.Scene {
         spawnAdditiveHalo(x, y - 26, 82, 68, 0xffd87c, 0.20, 0.34, y + 4, 980);
       } else if (key === 'prop_mausoleum_facade') {
         spawnAdditiveHalo(x, y - 46, 108, 108, 0x38d9e8, 0.20, 0.34, y + 4, 1100);
+      } else if (key === 'prop_crucible_furnace') {
+        spawnAdditiveHalo(x, y - 48, 185, 165, 0xff5a1f, 0.32, 0.52, y + 7, 520);
+        spawnAdditiveHalo(x, y, 130, 32, 0xff8833, 0.14, 0.24, y - 2.5, 520);
+      } else if (key === 'prop_heretic_cross_brazier') {
+        spawnAdditiveHalo(x, y - 24, 96, 86, 0xff8a30, 0.24, 0.42, y + 5, 620);
+      } else if (key === 'prop_elowen_cauldron') {
+        spawnAdditiveHalo(x, y - 26, 88, 76, 0x2ecc71, 0.22, 0.38, y + 5, 760);
+      } else if (key === 'prop_communion_altar_dawn' || key === 'prop_golden_dawn_arch') {
+        spawnAdditiveHalo(x, y - 54, 145, 135, 0xffe082, 0.26, 0.42, y + 6, 920);
+      } else if (key === 'prop_astral_throne' || key === 'prop_sister_altar') {
+        spawnAdditiveHalo(x, y - 48, 135, 125, 0xbb55ff, 0.24, 0.40, y + 6, 860);
+      } else if (key === 'prop_salt_cage_elowen') {
+        spawnAdditiveHalo(x, y - 40, 96, 96, 0xc8e4ff, 0.18, 0.32, y + 5, 1050);
       }
     };
 
+    const addSpikeTrap2D = (tx: number, ty: number) => {
+      if (!this.textures.exists('prop_spike_trap')) return;
+      const trapSpr = this.normalizeSprite(
+        this.add.sprite(tx, ty, 'prop_spike_trap', 0),
+        64,
+        32,
+        0.5,
+        0.875
+      ).setDepth(ty - 4);
+      trapSpr.setFrame(0);
+      this.spikeTraps2D.push({
+        sprite: trapSpr,
+        x: tx,
+        y: ty,
+        state: 'inactive',
+        timerMs: 0,
+        hitThisCycle: false
+      });
+      this.scenarioProps.push(trapSpr);
+    };
+
+    this.spikeTraps2D = [];
+
     if (scenarioIndex === 1) {
-      // Act I: Oakhaven 4-Subsector Multi-Zone Props firmly grounded on the y = 202..242 cobblestone belt
-      // Subtle Old Oak Hill poetic label placed cleanly above Elowen's head against the ancient oak
+      // Act I: Oakhaven Panorama (bg_oakhaven.png ya ilustra Parroquia, Roble, Verja y Mausoleo al fondo)
       const hillLabel = this.add.text(335, 136, '❖ COLINA DEL VIEJO ROBLE ❖', {
         fontFamily: 'Cinzel, monospace',
         fontSize: '7.5px',
@@ -4963,27 +5356,35 @@ export class GameScene extends Phaser.Scene {
 
       addProp('prop_street_lamp', 75, 212, 32, 92, true);
       addProp('prop_sanctuary_cross', 128, 216, 46, 76, true);
-      addProp('prop_sanctuary_altar', 194, 218, 60, 44, true);
+      addProp('prop_elowen_cauldron', 202, 218, 64, 64, true);
       addProp('prop_barrel', 238, 224, 30, 44, false);
       addProp('prop_parish_crate', 260, 226, 28, 28, false);
       addProp('prop_barrel', 310, 266, 30, 44, false);
       addProp('prop_parish_crate', 498, 274, 28, 28, false);
       addProp('prop_street_lamp', 445, 212, 32, 92, true);
       addProp('prop_great_pyre', 565, 226, 92, 92, true);
-      addProp('prop_cemetery_gate', 715, 216, 62, 90, false);
-      addProp('prop_celtic_gravestone', 805, 218, 30, 46, false);
-      addProp('prop_celtic_gravestone', 895, 216, 30, 46, false);
-      addProp('prop_soul_brazier', 975, 220, 32, 46, true);
-      addProp('prop_mausoleum_facade', 1080, 222, 94, 122, true);
+      addProp('prop_celtic_gravestone', 805, 220, 30, 46, false);
+      addProp('prop_celtic_gravestone', 905, 218, 30, 46, false);
+      addProp('prop_soul_brazier', 985, 220, 32, 46, true);
+      // Trampas de estacas (frame 0 inactivas por defecto) en la aproximación al cementerio/criptas
+      addSpikeTrap2D(848, 266);
+      addSpikeTrap2D(956, 248);
+      // Halo cian ambiental sobre el mausoleo ilustrado en el extremo derecho del panorama
+      spawnAdditiveHalo(1110, 178, 120, 105, 0x38d9e8, 0.18, 0.30, 190, 1100);
     } else if (scenarioIndex === 2) {
-      // Act II: Burned Barn Slab (Cap. VIII) + Elevated Salt Cell Terrace (Cap. VII) & Belltower Crucible Props
+      // Act II: Granero Quemado + Celda de Sal sobre balaustrada ilustrada + Campana y Horno del Crisol
       const slabOpened = this.canonEvents2D.hasOpenedBarnSlab;
-      const barnSlab = this.add.rectangle(slabOpened ? 162 : 145, 272, 42, 20, slabOpened ? 0x160f21 : 0x2c2238, 0.92)
-        .setStrokeStyle(1.5, slabOpened ? 0xffd700 : 0xaa44ff)
-        .setDepth(204);
+      const slabSprite = this.normalizeSprite(
+        this.add.sprite(145, 272, 'prop_burned_barn_slab', slabOpened ? 2 : 0),
+        64,
+        48,
+        0.5,
+        0.916667
+      ).setDepth(204);
+      slabSprite.setFrame(slabOpened ? 2 : 0);
       const barnLabel = this.add.text(
         145,
-        254,
+        242,
         slabOpened ? '✦ RELIQUIA DE LYRA RECUPERADA' : '✦ [E] LOSA DEL GRANERO (CAP. VIII)',
         {
           fontFamily: 'Cinzel, monospace',
@@ -4993,91 +5394,111 @@ export class GameScene extends Phaser.Scene {
           padding: { x: 3, y: 1 }
         }
       ).setOrigin(0.5).setDepth(205);
-      this.barnSlabRect2D = barnSlab;
+      this.barnSlabSprite2D = slabSprite;
       this.barnSlabLabel2D = barnLabel;
 
-      const saltTerrace = this.add.ellipse(220, 194, 126, 30, 0x322d3d, 0.92).setStrokeStyle(1.5, 0xc8c8ee).setDepth(174);
-      const saltStep1 = this.add.rectangle(175, 208, 22, 8, 0x4b4656, 0.95).setStrokeStyle(1, 0x8b8698).setDepth(175);
-      const saltStep2 = this.add.rectangle(195, 199, 22, 8, 0x4b4656, 0.95).setStrokeStyle(1, 0x8b8698).setDepth(175);
-      const saltLabel = this.add.text(220, 166, '❖ CELDA DE SAL (CAP. VII) ❖', {
+      const saltLabel = this.add.text(220, 114, '❖ CELDA DE SAL (CAP. VII) ❖', {
         fontFamily: 'Cinzel, monospace',
         fontSize: '7.5px',
         color: '#ffd700',
         backgroundColor: 'rgba(18, 12, 24, 0.82)',
         padding: { x: 4, y: 1 }
-      }).setOrigin(0.5).setDepth(186);
-      this.scenarioProps.push(barnSlab, barnLabel, saltTerrace, saltStep1, saltStep2, saltLabel);
+      }).setOrigin(0.5).setDepth(205);
+      this.scenarioProps.push(slabSprite, barnLabel, saltLabel);
+
+      // Celda de Sal animada con círculo de sal y Pájaro de Madera sobre la terraza de piedra de bg_belltower.png
+      addProp('prop_salt_cage_elowen', 252, 198, 80, 96, true);
+      // Campana de bronce oscilando en lo alto del arco central (sin sombra de piso)
+      if (this.textures.exists('prop_bronze_bell')) {
+        const bellSpr = this.normalizeSprite(
+          this.add.sprite(642, 134, 'prop_bronze_bell', 0),
+          96,
+          96,
+          0.5,
+          0.958333
+        ).setDepth(182);
+        if (this.anims.exists('prop_bronze_bell')) bellSpr.play('prop_bronze_bell');
+        this.scenarioProps.push(bellSpr);
+      }
+      // Horno del Crisol de Bronce animado
+      addProp('prop_crucible_furnace', 855, 214, 128, 128, true);
 
       addProp('prop_barrel', 90, 224, 30, 44, false);
-      addProp('prop_parish_crate', 285, 262, 28, 28, false);
+      addProp('prop_parish_crate', 295, 266, 28, 28, false);
       addProp('prop_barrel', 488, 272, 30, 44, false);
-      addProp('prop_soul_brazier', 310, 218, 32, 46, true);
-      addProp('prop_monumental_sarcophagus', 425, 220, 60, 60, false);
-      addProp('prop_soul_brazier', 550, 218, 32, 46, true);
-      addProp('prop_great_pyre', 825, 224, 92, 92, true);
-      addProp('prop_cemetery_gate', 1055, 216, 62, 90, false);
+      addProp('prop_soul_brazier', 360, 216, 32, 46, true);
+      addProp('prop_soul_brazier', 550, 216, 32, 46, true);
+      addSpikeTrap2D(675, 268);
     } else if (scenarioIndex === 3) {
-      // Act III: Great Stone Bridge Props grounded on y = 212..242 roadway
-      addProp('prop_street_lamp', 110, 212, 32, 92, true);
-      addProp('prop_parish_crate', 148, 232, 28, 28, false);
-      addProp('prop_barrel', 172, 234, 30, 44, false);
-      addProp('prop_barrel', 330, 266, 30, 44, false);
+      // Act III: Gran Puente de Piedra (bg_bridge.png ya ilustra pretiles, gárgolas y murallas de Londinium)
+      addProp('prop_prisoner_wagon', 165, 224, 128, 80, true);
+      addProp('prop_heretic_cross_brazier', 330, 214, 64, 96, true);
+      addProp('prop_heretic_cross_brazier', 665, 214, 64, 96, true);
+      addProp('prop_heretic_cross_brazier', 920, 214, 64, 96, true);
+      addProp('prop_parish_crate', 248, 236, 28, 28, false);
+      addProp('prop_barrel', 355, 268, 30, 44, false);
       addProp('prop_parish_crate', 485, 272, 28, 28, false);
-      addProp('prop_street_lamp', 310, 212, 32, 92, true);
-      addProp('prop_street_lamp', 520, 212, 32, 92, true);
-      addProp('prop_cemetery_gate', 660, 216, 62, 90, false);
-      addProp('prop_street_lamp', 875, 212, 32, 92, true);
-      addProp('prop_mausoleum_facade', 1075, 220, 92, 120, true);
+      addProp('prop_street_lamp', 510, 212, 32, 92, true);
     } else if (scenarioIndex === 4) {
-      // Act IV: Londinium Citadel Props + 3 Venetian Guilt Mirrors (Cap. XV) + 3 Golden Narcotic Braziers
+      // Act IV: Salón de los Espejos de Londinium + 3 Espejos Venecianos + 3 Pebeteros Narcóticos + Trono Astral
       this.guiltMirrors2D = [];
       this.canonEvents2D.resetAct4Mirrors();
       for (const spec of ACT4_GUILT_MIRRORS_2D) {
-        const mShadow = this.add.ellipse(spec.x, spec.y, 32, 7, 0x000000, 0.45).setDepth(spec.y - 3);
-        const frame = this.add.rectangle(spec.x, spec.y - 32, 34, 62, 0x26183b, 0.96)
-          .setStrokeStyle(2, 0xd4af37)
-          .setDepth(spec.y - 2);
-        const glass = this.add.rectangle(spec.x, spec.y - 32, 26, 52, 0x5c3485, 0.78)
-          .setStrokeStyle(1, 0xe8c7ff)
-          .setDepth(spec.y - 1);
-        const label = this.add.text(spec.x, spec.y - 70, `✦ ESPEJO ${spec.index}/3`, {
+        const mShadow = this.add.ellipse(spec.x, spec.y, 44, 8, 0x000000, 0.45).setDepth(spec.y - 3);
+        const mirrorSpr = this.normalizeSprite(
+          this.add.sprite(spec.x, spec.y, 'prop_illusion_mirror', 0),
+          64,
+          112,
+          0.5,
+          0.964286
+        ).setDepth(spec.y - 1);
+        if (this.anims.exists('illusion_mirror_idle')) {
+          mirrorSpr.play('illusion_mirror_idle');
+        }
+        const label = this.add.text(spec.x, spec.y - 110, `✦ ESPEJO ${spec.index}/3`, {
           fontFamily: 'Cinzel, monospace',
           fontSize: '7px',
           color: '#f3d9ff',
           backgroundColor: 'rgba(18, 10, 28, 0.85)',
           padding: { x: 3, y: 1 }
-        }).setOrigin(0.5).setDepth(spec.y);
-        this.guiltMirrors2D.push({ spec, frame, glass, label, shattered: false });
-        this.scenarioProps.push(mShadow, frame, glass, label);
+        }).setOrigin(0.5).setDepth(spec.y + 1);
+        this.guiltMirrors2D.push({ spec, sprite: mirrorSpr, label, shattered: false });
+        this.scenarioProps.push(mShadow, mirrorSpr, label);
       }
 
       this.narcoticBraziers2D = [];
       this.destroyedBraziers2DCount = 0;
       const brazierCoords = [
-        { x: 245, y: 230 },
-        { x: 375, y: 270 },
-        { x: 470, y: 232 }
+        { x: 230, y: 234 },
+        { x: 375, y: 274 },
+        { x: 495, y: 234 }
       ];
       brazierCoords.forEach(bc => {
-        if (this.textures.exists('prop_soul_brazier')) {
-          const bShadow = this.add.ellipse(bc.x, bc.y, 24, 6, 0x000000, 0.45).setDepth(bc.y - 2);
-          const bSpr = this.normalizeSprite(this.add.sprite(bc.x, bc.y, 'prop_soul_brazier', 0), 34, 50, 0.5, 0.95)
-            .setTint(0xffdd55)
+        const brazierKey = this.textures.exists('prop_narcotic_brazier_gold')
+          ? 'prop_narcotic_brazier_gold'
+          : 'prop_soul_brazier';
+        if (this.textures.exists(brazierKey)) {
+          const bShadow = this.add.ellipse(bc.x, bc.y, 26, 6, 0x000000, 0.45).setDepth(bc.y - 2);
+          const bSpr = this.normalizeSprite(this.add.sprite(bc.x, bc.y, brazierKey, 0), 40, 56, 0.5, 0.928571)
             .setDepth(bc.y - 1);
-          if (this.anims.exists('prop_soul_brazier')) bSpr.play('prop_soul_brazier');
+          if (this.anims.exists('narcotic_brazier_idle')) {
+            bSpr.play('narcotic_brazier_idle');
+          } else if (this.anims.exists(brazierKey)) {
+            bSpr.play(brazierKey);
+          }
+          spawnAdditiveHalo(bc.x, bc.y - 34, 72, 68, 0xffcc44, 0.16, 0.28, bc.y + 3, 740);
           this.narcoticBraziers2D.push({ sprite: bSpr, x: bc.x, y: bc.y, destroyed: false });
           this.scenarioProps.push(bShadow, bSpr);
         }
       });
 
-      addProp('prop_sanctuary_altar', 310, 216, 60, 44, true);
-      addProp('prop_parish_crate', 220, 264, 28, 28, false);
-      addProp('prop_barrel', 505, 272, 30, 44, false);
-      addProp('prop_soul_brazier', 690, 218, 32, 46, true);
-      addProp('prop_sanctuary_cross', 895, 216, 46, 76, true);
-      addProp('prop_mausoleum_facade', 1075, 220, 92, 120, true);
+      // Trono Astral de Rex Malphas sobre el estrado imperial derecho de bg_londinium.png
+      addProp('prop_astral_throne', 1055, 214, 128, 128, true);
+      addProp('prop_parish_crate', 210, 270, 28, 28, false);
+      addProp('prop_barrel', 540, 274, 30, 44, false);
+      addProp('prop_soul_brazier', 715, 218, 32, 46, true);
     } else if (scenarioIndex === 6) {
-      // Epílogo Jugable (Cap. XX): Oakhaven en el Primer Amanecer + 16 Flores Blancas en la Colina del Viejo Roble
+      // Epílogo Jugable (Cap. XX): Oakhaven al Primer Amanecer + Flores Blancas del Alba + Arco Dorado
       const dawnHillLabel = this.add.text(335, 134, '❖ COLINA DEL VIEJO ROBLE · EL PRIMER AMANECER ❖', {
         fontFamily: 'Cinzel, monospace',
         fontSize: '7.5px',
@@ -5087,36 +5508,148 @@ export class GameScene extends Phaser.Scene {
       }).setOrigin(0.5).setDepth(186);
       this.scenarioProps.push(dawnHillLabel);
 
-      // 16 Canonical Blooming White Dawn Flowers around Old Oak Hill (x: 246..418, y: 184..214)
-      for (let i = 0; i < 16; i++) {
-        const angle = (i / 16) * Math.PI * 2;
-        const rx = 74 * Math.cos(angle) + ((i % 3) - 1) * 8;
-        const ry = 14 * Math.sin(angle) + ((i % 2) === 0 ? -2 : 3);
-        const fx = Math.round(332 + rx);
-        const fy = Math.round(198 + ry);
-        const stem = this.add.rectangle(fx, fy + 2, 1.5, 5, 0x5ca85c, 0.95).setDepth(fy - 1);
-        const petals = this.add.circle(fx, fy - 1, 3.2, 0xffffff, 0.96).setDepth(fy);
-        const center = this.add.circle(fx, fy - 1, 1.3, 0xffd75e, 1.0).setDepth(fy + 1);
-        this.scenarioProps.push(stem, petals, center);
-      }
+      // Racimos animados de flores blancas del alba (`prop_dawn_white_flowers`) rodeando la Colina del Viejo Roble
+      const flowerSpots = [
+        { x: 245, y: 196 },
+        { x: 286, y: 192 },
+        { x: 332, y: 189 },
+        { x: 378, y: 193 },
+        { x: 416, y: 198 },
+        { x: 268, y: 207 },
+        { x: 318, y: 210 },
+        { x: 368, y: 208 }
+      ];
+      flowerSpots.forEach((fs, idx) => {
+        if (this.textures.exists('prop_dawn_white_flowers')) {
+          const fl = this.normalizeSprite(
+            this.add.sprite(fs.x, fs.y, 'prop_dawn_white_flowers', idx % 4),
+            48,
+            32,
+            0.5,
+            0.875
+          ).setDepth(fs.y - 2);
+          if (this.anims.exists('prop_dawn_white_flowers')) {
+            fl.play('prop_dawn_white_flowers');
+          }
+          this.scenarioProps.push(fl);
+        }
+      });
 
       addProp('prop_street_lamp', 75, 212, 32, 92, true);
       addProp('prop_sanctuary_cross', 128, 216, 46, 76, true);
-      addProp('prop_sanctuary_altar', 202, 218, 60, 44, true);
+      addProp('prop_elowen_cauldron', 202, 218, 64, 64, true);
       addProp('prop_street_lamp', 455, 212, 32, 92, true);
       addProp('prop_street_lamp', 760, 212, 32, 92, true);
-      addProp('prop_mausoleum_facade', 1075, 220, 92, 120, true);
+      // Arco gótico dorado con hiedra y luz solar en el portal de créditos finales
+      addProp('prop_golden_dawn_arch', 1015, 246, 96, 128, true);
     } else {
-      // Act V: Inverted Cathedral Props grounded on fractured marble causeway
-      addProp('prop_sanctuary_cross', 145, 222, 46, 76, true);
-      addProp('prop_sanctuary_altar', 202, 224, 60, 44, true);
+      // Act V: Catedral Invertida — Altar de la Comunión (Alba Gris) + Altar de las Hermanas
+      addProp('prop_communion_altar_dawn', 160, 222, 96, 96, true);
       addProp('prop_celtic_gravestone', 285, 264, 30, 46, false);
       addProp('prop_celtic_gravestone', 465, 274, 30, 46, false);
       addProp('prop_soul_brazier', 320, 218, 32, 46, true);
       addProp('prop_soul_brazier', 495, 218, 32, 46, true);
-      addProp('prop_great_pyre', 755, 224, 92, 92, true);
-      addProp('prop_soul_brazier', 915, 218, 32, 46, true);
-      addProp('prop_sanctuary_altar', 1055, 222, 60, 44, true);
+      addProp('prop_soul_brazier', 885, 218, 32, 46, true);
+      addProp('prop_sister_altar', 1045, 222, 96, 96, true);
+    }
+  }
+
+  /**
+   * Transitions an Act IV Golden Narcotic Brazier into its persistent `destroyed` state (frame 3)
+   * without popping it out of existence, while granting +15% damage bonus against Rex Malphas.
+   */
+  private destroyNarcoticBrazier2D(
+    brazier: { sprite: Phaser.GameObjects.Sprite; x: number; y: number; destroyed: boolean },
+    announceBalloon: boolean
+  ): void {
+    if (brazier.destroyed) return;
+    brazier.destroyed = true;
+    this.destroyedBraziers2DCount = Math.min(3, this.destroyedBraziers2DCount + 1);
+    this.spawnAnimatedVfx(brazier.x, brazier.y - 24, 'fx_pyre_explosion', 0.9, false);
+    this.audio.playCombatHit(true);
+    if (brazier.sprite.active) {
+      brazier.sprite.stop();
+      if (brazier.sprite.texture.key === 'prop_narcotic_brazier_gold') {
+        brazier.sprite.setFrame(3);
+      } else {
+        brazier.sprite.destroy();
+      }
+    }
+    this.spawnDamageNumber(brazier.x, brazier.y - 42, `🌿 BRASERO ${this.destroyedBraziers2DCount}/3`, true, '#ffd700');
+    if (announceBalloon) {
+      this.triggerShalemBalloon(
+        `Ciudadano Despierto: «¡El humo dorado se disipa! ¡Rex Malphas recibe +${this.destroyedBraziers2DCount * 15}% daño!»`,
+        3800
+      );
+    }
+  }
+
+  /**
+   * Updates 2D Crypt/Belltower Spike Traps (`prop_spike_trap`):
+   * - Frame 0 (`inactive` / `cooldown`): safe, ZERO damage.
+   * - Frame 1 (`warning`): 420ms telegraph spark before deployment.
+   * - Frames 2..3 (`deployed`): deals 12 damage once if player stands over spikes without dodging/invulnerability.
+   */
+  private updateSpikeTraps2D(delta: number): void {
+    if (this.spikeTraps2D.length === 0 || this.isTransitioningAct) return;
+    const px = this.playerSprite.x;
+    const py = this.playerSprite.y;
+
+    for (const trap of this.spikeTraps2D) {
+      if (!trap.sprite.active) continue;
+      const dist = Math.hypot(px - trap.x, (py - trap.y) * 1.45);
+
+      if (trap.state === 'inactive') {
+        if (dist <= 32 && !this.isActCleared) {
+          trap.state = 'warning';
+          trap.timerMs = 420;
+          trap.hitThisCycle = false;
+          trap.sprite.stop();
+          trap.sprite.setFrame(1);
+          this.audio.playSfx('warning');
+        }
+      } else if (trap.state === 'warning') {
+        trap.timerMs -= delta;
+        if (trap.timerMs <= 0) {
+          trap.state = 'deployed';
+          trap.timerMs = 560;
+          if (this.anims.exists('prop_spike_trap')) {
+            trap.sprite.play('prop_spike_trap');
+          } else {
+            trap.sprite.setFrame(3);
+          }
+          this.audio.playSpikeTrap?.();
+        }
+      } else if (trap.state === 'deployed') {
+        trap.timerMs -= delta;
+        if (
+          !trap.hitThisCycle &&
+          dist <= 30 &&
+          !this.isInvulnerable &&
+          this.postHitInvulnTimer <= 0 &&
+          this.player.state !== CharacterState.DODGING &&
+          !this.isActCleared
+        ) {
+          trap.hitThisCycle = true;
+          this.postHitInvulnTimer = 450;
+          this.player.takeHit(12, true);
+          this.audio.playCombatHit(false);
+          this.spawnDamageNumber(px, py - 44, '✦ -12 ESTACAS', false, '#ff5566');
+        }
+        if (trap.timerMs <= 0) {
+          trap.state = 'cooldown';
+          trap.timerMs = 2200;
+          trap.sprite.stop();
+          trap.sprite.setFrame(0);
+        }
+      } else if (trap.state === 'cooldown') {
+        trap.timerMs -= delta;
+        if (trap.timerMs <= 0) {
+          trap.state = 'inactive';
+          trap.timerMs = 0;
+          trap.sprite.setFrame(0);
+        }
+      }
     }
   }
 
@@ -5130,8 +5663,14 @@ export class GameScene extends Phaser.Scene {
       this.bossMarkerTween = undefined;
     }
 
+    const markerHeadOff =
+      bossName === 'Astaroth'
+        ? 144
+        : bossName === 'Rex Malphas'
+          ? 110
+          : 95;
     const clampedX = clampWorldX2D(x, 88);
-    this.bossMarker = this.add.text(clampedX, y - 75, `▼ JEFE: ${bossName.toUpperCase()} ▼`, {
+    this.bossMarker = this.add.text(clampedX, y - markerHeadOff, `▼ JEFE: ${bossName.toUpperCase()} ▼`, {
       fontFamily: 'Cinzel, Georgia, serif',
       fontSize: '8.5px',
       color: '#ff5555',
@@ -5142,7 +5681,7 @@ export class GameScene extends Phaser.Scene {
 
     this.bossMarkerTween = this.tweens.add({
       targets: this.bossMarker,
-      y: y - 83,
+      y: y - (markerHeadOff + 7),
       duration: 650,
       yoyo: true,
       repeat: -1,
@@ -5168,7 +5707,9 @@ export class GameScene extends Phaser.Scene {
         const dropY = clampWorldY2D(item.position.y);
         item.position = new Vector2(dropX, dropY);
         const c = this.add.container(dropX, dropY).setDepth(dropY);
-        const icon = this.add.image(0, 0, 'icon_sword').setScale(1.2);
+        const preferredDropIcon = resolveWeaponIconKey2D(item.weapon.id);
+        const dropIconKey = this.textures.exists(preferredDropIcon) ? preferredDropIcon : 'icon_sword';
+        const icon = this.add.image(0, 0, dropIconKey).setDisplaySize(22, 22);
         const text = this.add.text(0, -18, '[E] RECOGER', {
           fontFamily: 'monospace',
           fontSize: '9px',
@@ -5254,8 +5795,9 @@ export class GameScene extends Phaser.Scene {
     this.isEclipseEndingView2D = false;
     this.dilemmaModalContainer = undefined;
     this.guiltMirrors2D = [];
-    this.barnSlabRect2D = undefined;
+    this.barnSlabSprite2D = undefined;
     this.barnSlabLabel2D = undefined;
+    this.spikeTraps2D = [];
     this.activeMirrorIndex2D = undefined;
     this.comboChain2D.reset();
     this.perfectDodge2D.reset();
@@ -5275,10 +5817,18 @@ export class GameScene extends Phaser.Scene {
     this.tobiasSprite?.destroy();
     this.tobiasSprite = undefined;
     this.bridgeAlliesAttackTimer2D = 0;
+    this.martinAttackAnimLockMs2D = 0;
     this.narcoticBraziers2D = [];
     this.destroyedBraziers2DCount = 0;
     this.isShalemLion2DActive = false;
     this.shalemLion2DTimer = 0;
+    this.shalemLionActionLockMs2D = 0;
+    this.bossSpecialAnimLockMs2D = 0;
+    this.bossAlternateStrikeToggle2D = false;
+    this.khaterineEchoCooldownMs2D = 0;
+    this.heroActionAnimLockMs2D = 0;
+    this.dawnBirthSprite2D?.destroy();
+    this.dawnBirthSprite2D = undefined;
     this.firstDawnOverlay2D?.destroy();
     this.firstDawnOverlay2D = undefined;
     this.bossMechanics2D.resetForAct(scenarioIndex);
@@ -5336,15 +5886,15 @@ export class GameScene extends Phaser.Scene {
         .setDepth(196).setFlipX(true);
       this.playAnimSafe(this.elowenSprite, 'elowen_pray');
 
-      // Spawn Inquisitor Torre (Cultist) & Sulphur Prowler (Hound) facing LEFT toward player
+      // Spawn Inquisitor Torre (Cultist) & Acechador de Raíces del Sauce Negro (Root Prowler 96x64) facing LEFT
       const e1 = Enemy.createInquisitorTorre('corista_1', new Vector2(390, 255));
-      const e2 = Enemy.createAshProwler('ash_2', new Vector2(460, 280));
+      const e2 = Enemy.createRootProwler('root_prowler_1', new Vector2(465, 282));
       this.enemies.push(e1, e2);
 
       const sc1 = computeDepthScale2D(255);
-      const sc2 = computeDepthScale2D(280);
+      const sc2 = computeDepthScale2D(282);
       const s1 = this.add.ellipse(390, 255, 24, 7, 0x000000, 0.45).setDepth(254).setScale(sc1);
-      const s2 = this.add.ellipse(460, 280, 26, 8, 0x000000, 0.45).setDepth(279).setScale(sc2);
+      const s2 = this.add.ellipse(465, 282, 34, 9, 0x000000, 0.48).setDepth(281).setScale(sc2);
       this.enemyShadows.set(e1.id, s1);
       this.enemyShadows.set(e2.id, s2);
 
@@ -5353,17 +5903,18 @@ export class GameScene extends Phaser.Scene {
       this.playAnimSafe(sp1, 'cultist_patrol');
       this.enemySprites.set(e1.id, sp1);
 
-      const sp2 = this.normalizeSprite(this.add.sprite(e2.position.x, e2.position.y, 'hound_patrol', 0), 64, 48, 0.5, 0.9)
-        .setDepth(280).setScale(sc2, sc2).setFlipX(true);
-      this.playAnimSafe(sp2, 'hound_patrol');
+      const prowlerTex = this.textures.exists('root_prowler_patrol') ? 'root_prowler_patrol' : 'hound_patrol';
+      const sp2 = this.normalizeSprite(this.add.sprite(e2.position.x, e2.position.y, prowlerTex, 0), 96, 64, 0.5, 0.9375)
+        .setDepth(282).setScale(sc2, sc2).setFlipX(true);
+      this.playAnimSafe(sp2, prowlerTex);
       this.enemySprites.set(e2.id, sp2);
 
-      // Boss Guardián del Crisol (dedicated bronze foundry colossus pixel-art sheet)
+      // Boss Guardián del Crisol (native 112x112 bronze foundry colossus pixel-art sheet)
       this.currentBoss = Boss.createGuardianCrisol();
       this.currentBoss.position = new Vector2(535, 260);
-      this.bossShadow = this.add.ellipse(535, 260, 38, 10, 0x000000, 0.55).setDepth(259);
+      this.bossShadow = this.add.ellipse(535, 260, 42, 11, 0x000000, 0.55).setDepth(259);
       const crucibleTex = this.textures.exists('crucible_guardian_idle') ? 'crucible_guardian_idle' : 'crucible_guardian_2d';
-      this.bossSprite = this.normalizeSprite(this.add.sprite(535, 260, crucibleTex, 0), 92, 92, 0.5, 0.92)
+      this.bossSprite = this.normalizeSprite(this.add.sprite(535, 260, crucibleTex, 0), 112, 112, 0.5, 0.946429)
         .setDepth(260).setFlipX(true);
       this.playAnimSafe(this.bossSprite, this.resolveBoss2DAnimKey('guardian_crisol', 'idle'));
       this.createBossMarker('Guardián del Crisol', 535, 260);
@@ -5382,34 +5933,36 @@ export class GameScene extends Phaser.Scene {
         .setDepth(255).setFlipX(true);
       this.playAnimSafe(this.elowenSprite, 'elowen_idle');
 
-      // Spawn Golden Guard (Zealot) & Shield Knight (Penitent Skeleton)
+      // Spawn Sun Paladin (64x64) & Hollow Inquisitor (96x96)
       const g1 = Enemy.createGoldenGuard('guard_bridge_1', new Vector2(380, 255));
-      const k1 = Enemy.createShieldKnight('shield_knight_1', new Vector2(450, 280));
+      const k1 = Enemy.createHollowInquisitor('inquisitor_bridge_1', new Vector2(450, 280));
       this.enemies.push(g1, k1);
 
       const sc1 = computeDepthScale2D(255);
       const sc2 = computeDepthScale2D(280);
-      const s1 = this.add.ellipse(380, 255, 24, 7, 0x000000, 0.45).setDepth(254).setScale(sc1);
-      const s2 = this.add.ellipse(450, 280, 26, 8, 0x000000, 0.45).setDepth(279).setScale(sc2);
+      const s1 = this.add.ellipse(380, 255, 26, 7, 0x000000, 0.45).setDepth(254).setScale(sc1);
+      const s2 = this.add.ellipse(450, 280, 32, 9, 0x000000, 0.48).setDepth(279).setScale(sc2);
       this.enemyShadows.set(g1.id, s1);
       this.enemyShadows.set(k1.id, s2);
 
-      const sp1 = this.normalizeSprite(this.add.sprite(g1.position.x, g1.position.y, 'zealot_patrol', 0), 64, 64, 0.5, 0.9)
+      const paladinTex = this.textures.exists('sun_paladin_patrol') ? 'sun_paladin_patrol' : 'zealot_patrol';
+      const sp1 = this.normalizeSprite(this.add.sprite(g1.position.x, g1.position.y, paladinTex, 0), 64, 64, 0.5, 0.9375)
         .setDepth(255).setScale(sc1, sc1).setFlipX(true);
-      this.playAnimSafe(sp1, 'zealot_patrol');
+      this.playAnimSafe(sp1, paladinTex);
       this.enemySprites.set(g1.id, sp1);
 
-      const sp2 = this.normalizeSprite(this.add.sprite(k1.position.x, k1.position.y, 'skeleton_patrol', 0), 64, 64, 0.5, 0.9)
+      const inquisitorTex = this.textures.exists('inquisitor_walk') ? 'inquisitor_walk' : 'skeleton_patrol';
+      const sp2 = this.normalizeSprite(this.add.sprite(k1.position.x, k1.position.y, inquisitorTex, 0), 96, 96, 0.5, 0.958333)
         .setDepth(280).setScale(sc2, sc2).setFlipX(true);
-      this.playAnimSafe(sp2, 'skeleton_patrol');
+      this.playAnimSafe(sp2, inquisitorTex);
       this.enemySprites.set(k1.id, sp2);
 
-      // Boss Capitán Áureo Vane (dedicated golden paladin & tower-shield pixel-art sheet)
+      // Boss Capitán Áureo Vane (native 96x96 golden paladin & tower-shield pixel-art sheet)
       this.currentBoss = Boss.createCapitanAureo();
       this.currentBoss.position = new Vector2(535, 260);
-      this.bossShadow = this.add.ellipse(535, 260, 36, 10, 0x000000, 0.55).setDepth(259);
+      this.bossShadow = this.add.ellipse(535, 260, 38, 10, 0x000000, 0.55).setDepth(259);
       const vaneTex = this.textures.exists('captain_vane_guard_idle') ? 'captain_vane_guard_idle' : 'captain_vane_2d';
-      this.bossSprite = this.normalizeSprite(this.add.sprite(535, 260, vaneTex, 0), 90, 90, 0.5, 0.92)
+      this.bossSprite = this.normalizeSprite(this.add.sprite(535, 260, vaneTex, 0), 96, 96, 0.5, 0.947917)
         .setDepth(260).setFlipX(true);
       this.playAnimSafe(this.bossSprite, this.resolveBoss2DAnimKey('capitan_aureo', 'idle'));
       this.createBossMarker('Capitán Áureo Vane', 535, 260);
@@ -5422,23 +5975,24 @@ export class GameScene extends Phaser.Scene {
       this.audio.playBgm('bgm_londinium_city');
       this.emberParticles.stop();
 
-      // Spawn Golden Guards in 2.5D
+      // Spawn Golden Sun Paladin Guards in 2.5D
       const g1 = Enemy.createGoldenGuard('guard_1', new Vector2(400, 255));
       this.enemies.push(g1);
       const sc1 = computeDepthScale2D(255);
-      const s1 = this.add.ellipse(400, 255, 24, 7, 0x000000, 0.45).setDepth(254).setScale(sc1);
+      const s1 = this.add.ellipse(400, 255, 26, 7, 0x000000, 0.45).setDepth(254).setScale(sc1);
       this.enemyShadows.set(g1.id, s1);
-      const sp1 = this.normalizeSprite(this.add.sprite(g1.position.x, g1.position.y, 'zealot_patrol', 0), 64, 64, 0.5, 0.9)
+      const paladinTex4 = this.textures.exists('sun_paladin_patrol') ? 'sun_paladin_patrol' : 'zealot_patrol';
+      const sp1 = this.normalizeSprite(this.add.sprite(g1.position.x, g1.position.y, paladinTex4, 0), 64, 64, 0.5, 0.9375)
         .setDepth(255).setScale(sc1, sc1).setFlipX(true);
-      this.playAnimSafe(sp1, 'zealot_patrol');
+      this.playAnimSafe(sp1, paladinTex4);
       this.enemySprites.set(g1.id, sp1);
 
-      // Boss Rex Malphas (King Alaric pixel-art sprite + rotating Astral Clock Halo)
+      // Boss Rex Malphas (native 112x112 King Alaric + rotating Astral Clock Halo)
       this.currentBoss = Boss.createRexMalphas();
       this.currentBoss.position = new Vector2(545, 260);
-      this.bossShadow = this.add.ellipse(545, 260, 36, 10, 0x000000, 0.55).setDepth(259);
+      this.bossShadow = this.add.ellipse(545, 260, 40, 10, 0x000000, 0.55).setDepth(259);
       const malphasTex = this.textures.exists('malphas_astral_idle') ? 'malphas_astral_idle' : 'rex_malphas_2d';
-      this.bossSprite = this.normalizeSprite(this.add.sprite(545, 260, malphasTex, 0), 94, 94, 0.5, 0.92)
+      this.bossSprite = this.normalizeSprite(this.add.sprite(545, 260, malphasTex, 0), 112, 112, 0.5, 0.928571)
         .setDepth(260).setFlipX(true);
       this.playAnimSafe(this.bossSprite, this.resolveBoss2DAnimKey('rex_malphas', 'idle'));
       this.createBossMarker('Rex Malphas', 545, 260);
@@ -5474,11 +6028,12 @@ export class GameScene extends Phaser.Scene {
       this.allyChar.position = new Vector2(98, 254);
       this.shalemSprite.setPosition(118, 260).setTint(0xffeaa8);
 
-      // Elowen in radiant morning dress atop Colina del Viejo Roble surrounded by 16 white dawn flowers
+      // Elowen in radiant morning dress (`elowen_dawn_idle` 48x48) atop Colina del Viejo Roble surrounded by 16 white dawn flowers
+      const elowenDawnTex = this.textures.exists('elowen_dawn_idle') ? 'elowen_dawn_idle' : 'elowen_idle';
       this.elowenShadow = this.add.ellipse(325, 196, 24, 7, 0x000000, 0.35).setDepth(195);
-      this.elowenSprite = this.normalizeSprite(this.add.sprite(325, 196, 'elowen_idle', 0), 54, 54, 0.5, 0.9)
+      this.elowenSprite = this.normalizeSprite(this.add.sprite(325, 196, elowenDawnTex, 0), 54, 54, 0.5, 0.916667)
         .setDepth(196).setFlipX(true);
-      this.playAnimSafe(this.elowenSprite, 'elowen_idle');
+      this.playAnimSafe(this.elowenSprite, elowenDawnTex);
 
       // Padre Cedric's warm presence at San Jude's sunlit cross
       this.cedricShadow = this.add.ellipse(172, 224, 24, 7, 0x000000, 0.35).setDepth(223);
@@ -5486,9 +6041,9 @@ export class GameScene extends Phaser.Scene {
         .setDepth(224).setFlipX(true);
       this.playAnimSafe(this.cedricSprite, 'cedric_bless');
 
-      // Radiant Golden Credits Arch in the eastern meadow
-      this.exitPortalZone = this.add.ellipse(1015, 248, 56, 18, 0xffdf7a, 0.72).setDepth(220);
-      this.exitPortalMarker = this.add.text(1015, 202, '✦ CRÉDITOS FINALES ▶\n[E] o [ENTER] para culminar', {
+      // Radiant Golden Credits Arch in the eastern meadow (framed by prop_golden_dawn_arch)
+      this.exitPortalZone = this.add.ellipse(1015, 248, 56, 18, 0xffdf7a, 0.52).setDepth(220);
+      this.exitPortalMarker = this.add.text(1015, 112, '✦ CRÉDITOS FINALES ▶\n[E] o [ENTER] para culminar', {
         fontFamily: 'Cinzel, monospace',
         fontSize: '8px',
         color: '#fff8cc',
@@ -5530,12 +6085,12 @@ export class GameScene extends Phaser.Scene {
       this.playAnimSafe(sp1, 'skeleton_patrol');
       this.enemySprites.set(sh1.id, sp1);
 
-      // Boss Astaroth (6-Winged Obsidian Seraph with Eclipsed Black Sun Core)
+      // Boss Astaroth (native 160x160 6-Winged Obsidian Seraph with Eclipsed Black Sun Core)
       this.currentBoss = Boss.createAstaroth();
       this.currentBoss.position = new Vector2(545, 260);
-      this.bossShadow = this.add.ellipse(545, 260, 50, 12, 0x000000, 0.62).setDepth(259);
+      this.bossShadow = this.add.ellipse(545, 260, 56, 13, 0x000000, 0.62).setDepth(259);
       const astarothTex = this.textures.exists('astaroth_cosmic_idle') ? 'astaroth_cosmic_idle' : 'astaroth_titan_2d';
-      this.bossSprite = this.normalizeSprite(this.add.sprite(545, 260, astarothTex, 0), 124, 124, 0.5, 0.92)
+      this.bossSprite = this.normalizeSprite(this.add.sprite(545, 260, astarothTex, 0), 160, 160, 0.5, 0.925)
         .setDepth(260).setFlipX(true);
       this.playAnimSafe(this.bossSprite, this.resolveBoss2DAnimKey('astaroth', 'idle'));
       this.createBossMarker('Astaroth', 545, 260);
@@ -5675,43 +6230,83 @@ export class GameScene extends Phaser.Scene {
   }
 
   /**
-   * Resolves the dedicated idle/attack animation key for all 5 Act bosses,
-   * automatically preferring external PNG sheets if dropped into `public/assets/enemies/`.
+   * Resolves the full set of animations (idle, walk, attack, special, stun, death) for all 5 Act bosses,
+   * using the 36 Block A multi-frame PNG sheets with procedural fallback if absent.
    */
-  private resolveBoss2DAnimKey(bossId: string, kind: 'idle' | 'attack'): string {
+  private resolveBoss2DAnimKey(
+    bossId: string,
+    kind: 'idle' | 'walk' | 'attack' | 'special' | 'stun' | 'death'
+  ): string {
     if (bossId === 'madre_morwenna') {
       const isP2 = this.currentBoss?.phase === BossPhaseType.PHASE_2;
-      if (kind === 'attack') {
-        return isP2 ? 'morwenna_phase2_whirlwind' : 'morwenna_swing_crucible';
-      }
+      if (kind === 'death') return 'morwenna_purified';
+      if (kind === 'stun') return 'morwenna_stunned';
+      if (kind === 'special') return isP2 ? 'morwenna_phase2_geysers_cast' : 'morwenna_cast_flame';
+      if (kind === 'attack') return isP2 ? 'morwenna_phase2_whirlwind' : 'morwenna_swing_crucible';
       return isP2 ? 'morwenna_phase2_idle' : 'morwenna_levitate_idle';
     }
     if (bossId === 'guardian_crisol') {
+      if (kind === 'death') {
+        return this.anims.exists('crucible_guardian_death') ? 'crucible_guardian_death' : 'crucible_guardian_2d_idle';
+      }
+      if (kind === 'stun') {
+        return this.anims.exists('crucible_guardian_stun') ? 'crucible_guardian_stun' : 'crucible_guardian_2d_idle';
+      }
+      if (kind === 'special') {
+        return this.anims.exists('crucible_guardian_slag_burst') ? 'crucible_guardian_slag_burst' : 'crucible_guardian_2d_attack';
+      }
       if (kind === 'attack') {
-        return this.anims.exists('crucible_guardian_hammer_slam')
-          ? 'crucible_guardian_hammer_slam'
-          : 'crucible_guardian_2d_attack';
+        return this.anims.exists('crucible_guardian_hammer_slam') ? 'crucible_guardian_hammer_slam' : 'crucible_guardian_2d_attack';
+      }
+      if (kind === 'walk') {
+        return this.anims.exists('crucible_guardian_walk') ? 'crucible_guardian_walk' : 'crucible_guardian_2d_idle';
       }
       return this.anims.exists('crucible_guardian_idle') ? 'crucible_guardian_idle' : 'crucible_guardian_2d_idle';
     }
     if (bossId === 'capitan_aureo') {
+      if (kind === 'death') {
+        return this.anims.exists('captain_vane_death') ? 'captain_vane_death' : 'captain_vane_2d_idle';
+      }
+      if (kind === 'stun') {
+        return this.anims.exists('captain_vane_shield_break_stun') ? 'captain_vane_shield_break_stun' : 'captain_vane_2d_idle';
+      }
+      if (kind === 'special') {
+        return this.anims.exists('captain_vane_shield_bash') ? 'captain_vane_shield_bash' : 'captain_vane_2d_attack';
+      }
       if (kind === 'attack') {
-        return this.anims.exists('captain_vane_verdict_slash')
-          ? 'captain_vane_verdict_slash'
-          : 'captain_vane_2d_attack';
+        return this.anims.exists('captain_vane_verdict_slash') ? 'captain_vane_verdict_slash' : 'captain_vane_2d_attack';
+      }
+      if (kind === 'walk') {
+        return this.anims.exists('captain_vane_march') ? 'captain_vane_march' : 'captain_vane_2d_idle';
       }
       return this.anims.exists('captain_vane_guard_idle') ? 'captain_vane_guard_idle' : 'captain_vane_2d_idle';
     }
     if (bossId === 'rex_malphas') {
+      if (kind === 'death') {
+        return this.anims.exists('malphas_death') ? 'malphas_death' : 'rex_malphas_2d_idle';
+      }
+      if (kind === 'stun') {
+        return this.anims.exists('malphas_stun') ? 'malphas_stun' : 'rex_malphas_2d_idle';
+      }
+      if (kind === 'special') {
+        return this.anims.exists('malphas_ley_del_deseo_warp') ? 'malphas_ley_del_deseo_warp' : 'rex_malphas_2d_attack';
+      }
       if (kind === 'attack') {
         return this.anims.exists('malphas_solar_combo') ? 'malphas_solar_combo' : 'rex_malphas_2d_attack';
       }
       return this.anims.exists('malphas_astral_idle') ? 'malphas_astral_idle' : 'rex_malphas_2d_idle';
     }
+    if (kind === 'death') {
+      return this.anims.exists('astaroth_purified_collapse') ? 'astaroth_purified_collapse' : 'astaroth_titan_2d_idle';
+    }
+    if (kind === 'stun') {
+      return this.anims.exists('astaroth_core_exposed_stun') ? 'astaroth_core_exposed_stun' : 'astaroth_titan_2d_idle';
+    }
+    if (kind === 'special') {
+      return this.anims.exists('astaroth_meteor_storm') ? 'astaroth_meteor_storm' : 'astaroth_titan_2d_attack';
+    }
     if (kind === 'attack') {
-      return this.anims.exists('astaroth_black_sun_burst')
-        ? 'astaroth_black_sun_burst'
-        : 'astaroth_titan_2d_attack';
+      return this.anims.exists('astaroth_black_sun_burst') ? 'astaroth_black_sun_burst' : 'astaroth_titan_2d_attack';
     }
     return this.anims.exists('astaroth_cosmic_idle') ? 'astaroth_cosmic_idle' : 'astaroth_titan_2d_idle';
   }
@@ -5746,14 +6341,18 @@ export class GameScene extends Phaser.Scene {
       this.spawnDamageNumber(this.bossSprite.x, this.bossSprite.y - 68, '▸ ESCUDO DE TORRE ALZADO', false, '#ffd700');
     }
 
-    // 1. Act II (`guardian_crisol`): Molten Bronze Slag Eruption + Exposed Chest Valve
+    // 1. Act II (`guardian_crisol`): Molten Bronze Slag Eruption + Exposed Chest Valve (`crucible_guardian_slag_burst`)
     if (step.triggerCrucibleSlagEruption && this.currentBoss.state !== 'STUNNED') {
-      this.playAnimSafe(this.bossSprite, this.resolveBoss2DAnimKey('guardian_crisol', 'attack'), true);
+      this.bossSpecialAnimLockMs2D = 700;
+      this.playAnimSafe(this.bossSprite, this.resolveBoss2DAnimKey('guardian_crisol', 'special'), true);
       this.cameras.main.shake(160, 0.012);
       this.spawnDamageNumber(this.bossSprite.x, this.bossSprite.y - 70, '✦ ¡ESCORIA FUNDIDA · VÁLVULA ABIERTA!', true, '#ff8833');
       for (let i = 0; i < 2; i++) {
         const px = clampWorldX2D(this.playerSprite.x + (i === 0 ? -24 : 34), 48);
         const py = clampWorldY2D(this.playerSprite.y + (i === 0 ? -6 : 10), true);
+        if (this.textures.exists('fx_slag_eruption')) {
+          this.spawnAnimatedVfx(px, py, 'fx_slag_eruption', 1.0, false);
+        }
         const ring = this.add.ellipse(px, py, 48, 16, 0x5c1a08, 0.75).setStrokeStyle(1.5, 0xff6611).setDepth(203);
         const core = this.add.ellipse(px, py, 30, 10, 0xff8822, 0.85).setDepth(203.5);
         this.activeSlagPools2D.push({ ring, core, x: px, y: py, remainingMs: 2800, tickTimerMs: 320 });
@@ -5779,24 +6378,26 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    // 2. Act IV (`rex_malphas`): Astral *Ley del Deseo* Warp & Exploding Decoy Mirage
+    // 2. Act IV (`rex_malphas`): Astral *Ley del Deseo* Warp (`malphas_ley_del_deseo_warp`) & Exploding Decoy Mirage
     if (step.triggerMalphasAstralDecoy && this.currentBoss.state !== 'STUNNED') {
       const oldX = this.bossSprite.x;
       const oldY = this.bossSprite.y;
       const newX = clampWorldX2D(this.playerSprite.x + (this.player.facingDirection > 0 ? 74 : -74), 60);
       const newY = clampWorldY2D(this.playerSprite.y);
+      const warpTex = this.textures.exists('malphas_ley_del_deseo_warp') ? 'malphas_ley_del_deseo_warp' : this.bossSprite.texture.key;
 
       const clone = this.normalizeSprite(
-        this.add.sprite(oldX, oldY, this.bossSprite.texture.key, 0),
-        90,
-        90,
+        this.add.sprite(oldX, oldY, warpTex, 0),
+        112,
+        112,
         0.5,
-        0.92
+        0.928571
       )
         .setAlpha(0.65)
         .setTint(0xdd88ff)
         .setFlipX(this.bossSprite.flipX)
         .setDepth(oldY);
+      this.playAnimSafe(clone, this.resolveBoss2DAnimKey('rex_malphas', 'special'), true);
       const ring = this.add.circle(oldX, oldY - 12, 34, 0x9b30ff, 0.22)
         .setStrokeStyle(1.5, 0xffd700)
         .setDepth(oldY - 1);
@@ -5806,6 +6407,11 @@ export class GameScene extends Phaser.Scene {
       this.bossSprite.setPosition(newX, newY).setDepth(newY);
       if (this.bossShadow) this.bossShadow.setPosition(newX, newY).setDepth(newY - 1);
       this.currentBoss.position = new Vector2(newX, newY);
+      this.bossSpecialAnimLockMs2D = 540;
+      this.playAnimSafe(this.bossSprite, this.resolveBoss2DAnimKey('rex_malphas', 'special'), true);
+      if (this.textures.exists('fx_astral_time_warp')) {
+        this.spawnAnimatedVfx(newX, newY - 36, 'fx_astral_time_warp', 0.95, false);
+      }
       this.audio.playSfx('dodge');
       this.spawnDamageNumber(newX, newY - 68, '✦ ¡LEY DEL DESEO!', false, '#e099ff');
     }
@@ -5819,7 +6425,8 @@ export class GameScene extends Phaser.Scene {
         if (dmg <= 0) {
           this.spawnDamageNumber(decoy.x, decoy.y - 46, '✦ ¡ESPEJISMO DISIPADO!', false, '#a8ffda');
         } else {
-          this.spawnAnimatedVfx(decoy.x, decoy.y - 24, 'fx_slash_abyss', 1.25, false);
+          const warpBurstVfx = this.textures.exists('fx_astral_time_warp') ? 'fx_astral_time_warp' : 'fx_slash_abyss';
+          this.spawnAnimatedVfx(decoy.x, decoy.y - 32, warpBurstVfx, 1.0, false);
           this.cameras.main.shake(120, 0.01);
           const d = Math.hypot(this.playerSprite.x - decoy.x, this.playerSprite.y - decoy.y);
           if (d <= 46 && !this.isInvulnerable && this.player.state !== CharacterState.DODGING) {

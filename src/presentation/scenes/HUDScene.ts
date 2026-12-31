@@ -7,6 +7,11 @@ import { WebAudioSoundAdapter } from '../../infrastructure/audio/WebAudioSoundAd
 import { StoryProgress } from '../../domain/story/StoryProgress';
 import { ARROW_SPECS_2D, ArrowType2D } from '../../domain/combat/Combat2DFluidity';
 import {
+  resolveArrowIconKey2D,
+  resolveBossPortraitKey2D,
+  resolveWeaponIconKey2D
+} from '../assets/VisualPackCatalog';
+import {
   configureHDSceneCamera,
   drawGothicOrnamentFrame,
   sanitizeGothicText
@@ -44,6 +49,8 @@ export class HUDScene extends Phaser.Scene {
   private bossHealthFill!: Phaser.GameObjects.Rectangle;
   private bossTitleText!: Phaser.GameObjects.Text;
   private bossHealthText!: Phaser.GameObjects.Text;
+  private bossPortraitImg?: Phaser.GameObjects.Image;
+  private lastBossPortraitKey: string = '';
   private lastBossHpRatio: number = 1;
   private lastBossId: string = '';
 
@@ -156,9 +163,10 @@ export class HUDScene extends Phaser.Scene {
     }).setDepth(46).setVisible(false);
 
     // Official Pixel-Art Weapon / Arrow Icon + Balm Flask Icon Row (y = 58..69)
-    if (this.textures.exists('icon_skill_holy_edge')) {
-      this.weaponIconImg = this.add.image(19, 63.5, 'icon_skill_holy_edge')
-        .setDisplaySize(11, 11)
+    const initWpnIcon = this.textures.exists('icon_weapon_short_sword') ? 'icon_weapon_short_sword' : 'icon_skill_holy_edge';
+    if (this.textures.exists(initWpnIcon)) {
+      this.weaponIconImg = this.add.image(19, 63.5, initWpnIcon)
+        .setDisplaySize(12, 12)
         .setDepth(46);
     }
     this.weaponBadgeText = this.add.text(28, 58, 'Espada Corta', {
@@ -221,23 +229,28 @@ export class HUDScene extends Phaser.Scene {
     }).setDepth(46).setVisible(false);
 
     // ---------------------------------------------------------
-    // 2. TOP-CENTER BOSS BAR (With Delayed Trail Bar) & COMBO COUNTER
+    // 2. TOP-CENTER BOSS BAR (With Gothic Boss Portrait Medallion & Delayed Trail Bar)
     // ---------------------------------------------------------
     this.bossContainer = this.add.container(342, 22).setDepth(44).setVisible(false);
-    const bossFrame = this.add.rectangle(0, 0, 168, 30, 0x0d0614, 0.94).setStrokeStyle(1.5, 0xc9a24b);
-    const bossInner = this.add.rectangle(0, 0, 163, 25, 0x000000, 0).setStrokeStyle(1, 0x7a2433);
-    const bossBg = this.add.rectangle(0, 5.5, 152, 9.5, 0x240608).setStrokeStyle(1, 0x9e2a2a);
-    this.bossHealthTrailFill = this.add.rectangle(-76, 5.5, 152, 9.5, 0xfff0b8).setOrigin(0, 0.5);
-    this.bossHealthFill = this.add.rectangle(-76, 5.5, 152, 9.5, 0xd4af37).setOrigin(0, 0.5);
+    const bossFrame = this.add.rectangle(0, 0, 174, 30, 0x0d0614, 0.94).setStrokeStyle(1.5, 0xc9a24b);
+    const bossInner = this.add.rectangle(0, 0, 169, 25, 0x000000, 0).setStrokeStyle(1, 0x7a2433);
+    const bossPortraitFrame = this.add.rectangle(-70, 0, 24, 24, 0x07030d, 0.98).setStrokeStyle(1.2, 0xd4af37);
+    const initBossPortrait = this.textures.exists('portrait_morwenna') ? 'portrait_morwenna' : 'icon_inquisition_seal';
+    this.bossPortraitImg = this.add.image(-70, 0, initBossPortrait).setDisplaySize(22, 22);
+    this.lastBossPortraitKey = initBossPortrait;
 
-    this.bossTitleText = this.add.text(0, -7.5, 'MADRE MORWENNA', {
+    const bossBg = this.add.rectangle(13, 5.5, 134, 9.5, 0x240608).setStrokeStyle(1, 0x9e2a2a);
+    this.bossHealthTrailFill = this.add.rectangle(-54, 5.5, 134, 9.5, 0xfff0b8).setOrigin(0, 0.5);
+    this.bossHealthFill = this.add.rectangle(-54, 5.5, 134, 9.5, 0xd4af37).setOrigin(0, 0.5);
+
+    this.bossTitleText = this.add.text(13, -7.5, 'MADRE MORWENNA', {
       fontFamily: 'Cinzel, Georgia, serif',
-      fontSize: '8.5px',
+      fontSize: '8px',
       color: '#ffe0b2',
       fontStyle: 'bold'
     }).setOrigin(0.5);
 
-    this.bossHealthText = this.add.text(0, 5.5, '560 / 560 HP', {
+    this.bossHealthText = this.add.text(13, 5.5, '560 / 560 HP', {
       fontFamily: 'monospace',
       fontSize: '7.5px',
       color: '#ffffff',
@@ -249,6 +262,8 @@ export class HUDScene extends Phaser.Scene {
     this.bossContainer.add([
       bossFrame,
       bossInner,
+      bossPortraitFrame,
+      this.bossPortraitImg,
       bossBg,
       this.bossHealthTrailFill,
       this.bossHealthFill,
@@ -510,22 +525,26 @@ export class HUDScene extends Phaser.Scene {
       this.storyObjectiveText.setText(`▸ ${objStr}`);
     }
 
-    // Equipped Weapon / Khaterine Elemental Arrow + Official Pixel-Art Icons
+    // Equipped Weapon / Khaterine Elemental Arrow + Official 32x32 Block F Pixel-Art Icons
     const currentWeapon = player.disarmManager.getCurrentWeapon();
     if (player.id === 'khaterine' && activeArrowType) {
       const arrowSpec = ARROW_SPECS_2D[activeArrowType];
-      if (this.weaponIconImg && this.textures.exists('icon_skill_piercing_arrow')) {
-        this.weaponIconImg.setTexture('icon_skill_piercing_arrow').setDisplaySize(11, 11).setTint(arrowSpec.tint);
+      const arrowIconKey = resolveArrowIconKey2D(activeArrowType);
+      if (this.weaponIconImg) {
+        if (this.textures.exists(arrowIconKey)) {
+          this.weaponIconImg.setTexture(arrowIconKey).setDisplaySize(12, 12).clearTint();
+        } else if (this.textures.exists('icon_skill_piercing_arrow')) {
+          this.weaponIconImg.setTexture('icon_skill_piercing_arrow').setDisplaySize(11, 11).setTint(arrowSpec.tint);
+        }
       }
       this.weaponBadgeText.setText(`[R] ${arrowSpec.shortName}`);
       this.weaponBadgeText.setColor(arrowSpec.popupColor);
     } else {
       if (this.weaponIconImg) {
-        const iconKey = currentWeapon.id === 'alba_gris' && this.textures.exists('icon_oakhaven_cross')
-          ? 'icon_oakhaven_cross'
-          : 'icon_skill_holy_edge';
+        const preferredIcon = resolveWeaponIconKey2D(currentWeapon.id);
+        const iconKey = this.textures.exists(preferredIcon) ? preferredIcon : 'icon_skill_holy_edge';
         if (this.textures.exists(iconKey)) {
-          this.weaponIconImg.setTexture(iconKey).setDisplaySize(11, 11).clearTint();
+          this.weaponIconImg.setTexture(iconKey).setDisplaySize(12, 12).clearTint();
         }
       }
       let weaponStr = currentWeapon.name;
@@ -561,11 +580,22 @@ export class HUDScene extends Phaser.Scene {
       this.comboText.setText('');
     }
 
-    // Boss Bar + Smooth Delayed Trail Bar
+    // Boss Bar + Boss Portrait Medallion + Smooth Delayed Trail Bar
     if (currentBoss && currentBoss.health > 0) {
       this.bossContainer.setVisible(true);
+      const isPhase2 = currentBoss.phase === BossPhaseType.PHASE_2;
+      const desiredBossPortrait = resolveBossPortraitKey2D(currentBoss.id, isPhase2);
+      if (
+        this.bossPortraitImg &&
+        this.lastBossPortraitKey !== desiredBossPortrait &&
+        this.textures.exists(desiredBossPortrait)
+      ) {
+        this.bossPortraitImg.setTexture(desiredBossPortrait).setDisplaySize(22, 22);
+        this.lastBossPortraitKey = desiredBossPortrait;
+      }
+
       const bossRatio = Math.max(0, Math.min(1, currentBoss.health / Math.max(1, currentBoss.maxHealth)));
-      const bossBarW = Math.max(1, 152 * bossRatio);
+      const bossBarW = Math.max(1, 134 * bossRatio);
       this.bossHealthFill.setSize(bossBarW, 9.5);
 
       if (this.lastBossId !== currentBoss.id) {
@@ -585,7 +615,7 @@ export class HUDScene extends Phaser.Scene {
       }
       this.lastBossHpRatio = bossRatio;
 
-      if (currentBoss.phase === BossPhaseType.PHASE_2) {
+      if (isPhase2) {
         this.bossHealthFill.setFillStyle(0x9d3dff);
         this.bossTitleText.setText(`${currentBoss.name.toUpperCase()} · FASE II`);
       } else {

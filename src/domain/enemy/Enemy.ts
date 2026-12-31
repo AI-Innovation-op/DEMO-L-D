@@ -1,6 +1,14 @@
 import { Vector2 } from '../shared/Vector2';
 
-export type EnemyType = 'ash_prowler' | 'fanatic_monk' | 'golden_guard' | 'pyre_inquisitor' | 'inquisitor_torre' | 'shield_knight' | 'abyssal_shadow';
+export type EnemyType =
+  | 'ash_prowler'
+  | 'fanatic_monk'
+  | 'golden_guard'
+  | 'pyre_inquisitor'
+  | 'inquisitor_torre'
+  | 'shield_knight'
+  | 'abyssal_shadow'
+  | 'root_prowler';
 
 export type EnemyState = 'IDLE' | 'MOVING' | 'WINDUP' | 'ATTACKING' | 'RECOVERY' | 'STUNNED' | 'DEAD';
 
@@ -54,6 +62,14 @@ export class Enemy {
 
   public static createAbyssalShadow(id: string, pos: Vector2): Enemy {
     return new Enemy(id, 'Sombra Primordial del Vacío', 'abyssal_shadow', 240, 240, 29, 108, pos, 85);
+  }
+
+  public static createHollowInquisitor(id: string, pos: Vector2): Enemy {
+    return new Enemy(id, 'Inquisidor Hueco de San Jude', 'pyre_inquisitor', 210, 210, 25, 72, pos, 105);
+  }
+
+  public static createRootProwler(id: string, pos: Vector2): Enemy {
+    return new Enemy(id, 'Acechador de Raíces del Sauce Negro', 'root_prowler', 155, 155, 22, 118, pos, 72);
   }
 
   public takeDamage(amount: number): number {

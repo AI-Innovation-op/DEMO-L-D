@@ -3,6 +3,7 @@ import { Character } from '../../domain/character/Character';
 import { Weapon } from '../../domain/weapon/Weapon';
 import { ProphecyRepository } from '../../domain/mission/Mission';
 import { WebAudioSoundAdapter } from '../../infrastructure/audio/WebAudioSoundAdapter';
+import { resolveWeaponIconKey2D } from '../assets/VisualPackCatalog';
 import { configureHDSceneCamera } from '../ui/CrispTextPipeline';
 
 export class MenuModalScene extends Phaser.Scene {
@@ -350,22 +351,31 @@ export class MenuModalScene extends Phaser.Scene {
         .setStrokeStyle(isEquipped ? 2 : 1, isEquipped ? 0xffd700 : 0x51386b)
         .setInteractive({ useHandCursor: true });
 
-      const nameT = this.add.text(bx - 115, by - 18, `${isEquipped ? '★ [EQUIPADA] ' : ''}${item.name}`, {
+      const iconFrame = this.add.rectangle(bx - 104, by, 32, 32, 0x0b0714)
+        .setStrokeStyle(1, isEquipped ? 0xffd700 : 0x5c3e7a);
+      const iconKey = resolveWeaponIconKey2D(item.id);
+      const cardNodes: Phaser.GameObjects.GameObject[] = [itemCard, iconFrame];
+      if (this.textures.exists(iconKey)) {
+        const wpnImg = this.add.image(bx - 104, by, iconKey).setDisplaySize(26, 26);
+        cardNodes.push(wpnImg);
+      }
+
+      const nameT = this.add.text(bx - 82, by - 18, `${isEquipped ? '★ ' : ''}${item.name}`, {
         fontFamily: 'Cinzel, serif',
-        fontSize: '9px',
+        fontSize: '8.5px',
         color: isEquipped ? '#ffd700' : '#ffffff',
         fontStyle: 'bold'
       });
 
-      const statsT = this.add.text(bx - 115, by - 4, `Daño: +${item.weapon.baseDamage}  |  Alcance: ${item.weapon.range}  |  Velocidad: x${item.weapon.attackSpeed}`, {
+      const statsT = this.add.text(bx - 82, by - 4, `Daño: +${item.weapon.baseDamage} | Alcance: ${item.weapon.range} | Vel: x${item.weapon.attackSpeed}`, {
         fontFamily: 'monospace',
-        fontSize: '8px',
+        fontSize: '7.5px',
         color: '#bbaacc'
       });
 
-      const effectT = this.add.text(bx - 115, by + 10, `Efecto: ${item.effect}`, {
+      const effectT = this.add.text(bx - 82, by + 10, `${item.effect}`, {
         fontFamily: 'sans-serif',
-        fontSize: '7.5px',
+        fontSize: '7px',
         color: '#e0c8ff'
       });
 
@@ -375,7 +385,8 @@ export class MenuModalScene extends Phaser.Scene {
         this.renderContent();
       });
 
-      this.contentContainer.add([itemCard, nameT, statsT, effectT]);
+      cardNodes.push(nameT, statsT, effectT);
+      this.contentContainer.add(cardNodes);
     });
 
     const tip = this.add.text(0, 105, '💡 Haz clic en cualquier arma para equiparla al instante.', {
@@ -453,6 +464,12 @@ export class MenuModalScene extends Phaser.Scene {
     }).setOrigin(0.5);
 
     this.contentContainer.add([leftBg, leftHeader, leftBody, rightBg, rightHeader, rightBody]);
+    if (this.textures.exists('icon_inquisition_seal')) {
+      this.contentContainer.add(this.add.image(-245, -73, 'icon_inquisition_seal').setDisplaySize(16, 16));
+    }
+    if (this.textures.exists('icon_prophecy_tablet')) {
+      this.contentContainer.add(this.add.image(24, -73, 'icon_prophecy_tablet').setDisplaySize(16, 16));
+    }
   }
 
   // ==========================================
@@ -473,7 +490,7 @@ export class MenuModalScene extends Phaser.Scene {
         id: 'campanario',
         title: 'II. EL CAMPANARIO (CAPS VII–IX)',
         sub: 'La Reja Suelta y el Granero',
-        portrait: 'portrait_elowen',
+        portrait: 'portrait_crucible_guardian',
         speaker: 'ELOWEN & KHATERINE',
         text: '«Recluida en la celda del campanario, Elowen soportó el castigo de la sal gruesa. Antes de que los caballeros dorados la trasladasen a Londinium como ofrenda, Elowen quebró el crisol sagrado de Morwenna con su luz plateada. Con carbón y una tira de lino atada a su pájaro de madera, envió su mensaje a Thomas: "Londinium es sacrificio. Reja suelta." Al otro lado, Khaterine recuperó las dos hojas del Colmillo del Sauce Negro bajo la losa del granero.»',
         quote: '«Shalem: "El coraje de esa chica supera al de cualquier rey con corona de latón podrido".»'
@@ -482,8 +499,8 @@ export class MenuModalScene extends Phaser.Scene {
         id: 'puente',
         title: 'III. EL GRAN PUENTE (CAPS X–XIII)',
         sub: 'El Camino de los Herejes',
-        portrait: 'portrait_thomas',
-        speaker: 'THOMAS & ELOWEN',
+        portrait: 'portrait_captain_vane',
+        speaker: 'CAPITÁN VANE & ALIADOS',
         text: '«El avance hacia el norte llevó al grupo a través de la densa niebla fluvial del Gran Puente de Piedra. Custodiado por el Capitán Áureo Vane y caballeros con escudos de torre, los rebeldes lucharon para liberar el convoy de campesinos y los carros de prisioneros de Martín y Tobías, abriéndose paso hacia las murallas exteriores de Londinium.»',
         quote: '«Shalem: "Los escudos pesados solo sirven si el corazón de quien los sostiene no tiembla de miedo".»'
       },

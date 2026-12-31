@@ -5421,7 +5421,7 @@ export class Oakhaven3DExperience {
           2.8,
           2.8,
           '/assets/vfx/fx_slash_gold.png',
-          5,
+          4,
           20
         );
         this.audio.playCombatHit(true);
@@ -7041,7 +7041,7 @@ export class Oakhaven3DExperience {
               </div>
               <!-- Weapon Status Badge -->
               <div id="p3d-weapon-badge" style="font-size: 10px; font-family: 'Inter', system-ui, sans-serif; color: #ece2fa; background: rgba(35, 20, 50, 0.78); padding: 2px 6px; border-radius: 3px; border: 1px solid #5a3d78; pointer-events: auto; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                ⚔ ARMA: Espada Corta del Monaguillo
+                <img src="/assets/icons/icon_weapon_short_sword.png" alt="" style="width:13px;height:13px;image-rendering:pixelated;vertical-align:-2px;margin-right:4px;" />Espada Corta · [T] Lanzar
               </div>
             </div>
           </div>
@@ -7233,73 +7233,108 @@ export class Oakhaven3DExperience {
         </div>
       </div>
 
-      <!-- Boss Morwenna 3D Target HUD (Top Center) -->
-      <div id="p3d-boss-hud" style="position: absolute; top: 8px; left: 50%; transform: translateX(-50%); background: rgba(30, 8, 12, 0.94); border: 1.2px solid #ff3344; border-radius: 4px; padding: 4px 12px; width: 224px; text-align: center; box-shadow: 0 4px 20px rgba(255, 0, 0, 0.45); display: none;">
-        <div style="font-size: 7.2px; font-weight: bold; color: #ffbbbb; margin-bottom: 2px; letter-spacing: 0.4px;">
-          👑 MADRE MORWENNA — VIGÍA DE LA PIRA 👑
-        </div>
-        <div style="width: 100%; height: 5px; background: #3b0d14; border: 1px solid #8b1824; border-radius: 2px; overflow: hidden;">
-          <div id="p3d-boss-hp-fill" style="width: 100%; height: 100%; background: #ff2233; transition: width 0.15s ease;"></div>
+      <!-- Boss Morwenna 3D Target HUD (Top Center with Gothic Portrait Medallion) -->
+      <div id="p3d-boss-hud" style="position: absolute; top: 8px; left: 50%; transform: translateX(-50%); background: rgba(20, 6, 12, 0.95); border: 1.3px solid #d4af37; border-radius: 5px; padding: 4px 10px; width: 286px; box-shadow: 0 4px 20px rgba(255, 0, 0, 0.45); display: none;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <img id="p3d-boss-morwenna-portrait" src="/assets/characters/portrait_morwenna.png" alt="Morwenna" style="width: 28px; height: 28px; border: 1px solid #d4af37; border-radius: 4px; background: #07030d; image-rendering: pixelated; flex-shrink: 0;" />
+          <div style="flex: 1; min-width: 0;">
+            <div style="font-size: 9px; font-weight: bold; color: #ffe0b2; margin-bottom: 3px; letter-spacing: 0.4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+              MADRE MORWENNA — VIGÍA DE LA PIRA
+            </div>
+            <div style="width: 100%; height: 6px; background: #3b0d14; border: 1px solid #8b1824; border-radius: 2px; overflow: hidden;">
+              <div id="p3d-boss-hp-fill" style="width: 100%; height: 100%; background: #ff2233; transition: width 0.15s ease;"></div>
+            </div>
+          </div>
         </div>
       </div>
 
       <!-- Sub-boss: Inquisidor de las Catacumbas 3D Target HUD -->
-      <div id="p3d-inquisitor-hud" style="position: absolute; top: 8px; left: 50%; transform: translateX(-50%); background: rgba(22, 8, 22, 0.94); border: 1.2px solid #9b59b6; border-radius: 4px; padding: 4px 12px; width: 225px; text-align: center; box-shadow: 0 4px 20px rgba(155, 89, 182, 0.45); display: none;">
-        <div style="font-size: 7.2px; font-weight: bold; color: #eeddff; margin-bottom: 2px; letter-spacing: 0.4px;">
-          ⚔ EL INQUISIDOR CAÍDO DE SAN JUDE ⚔
-        </div>
-        <div style="width: 100%; height: 5px; background: #260c2b; border: 1px solid #6c2d7a; border-radius: 2px; overflow: hidden;">
-          <div id="p3d-inquisitor-hp-fill" style="width: 100%; height: 100%; background: #9b59b6; transition: width 0.15s ease;"></div>
+      <div id="p3d-inquisitor-hud" style="position: absolute; top: 8px; left: 50%; transform: translateX(-50%); background: rgba(18, 7, 24, 0.95); border: 1.3px solid #9b59b6; border-radius: 5px; padding: 4px 10px; width: 286px; box-shadow: 0 4px 20px rgba(155, 89, 182, 0.45); display: none;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <img src="/assets/characters/portrait_inquisitor.png" alt="Inquisidor" style="width: 28px; height: 28px; border: 1px solid #d4af37; border-radius: 4px; background: #07030d; image-rendering: pixelated; flex-shrink: 0;" />
+          <div style="flex: 1; min-width: 0;">
+            <div style="font-size: 9px; font-weight: bold; color: #eeddff; margin-bottom: 3px; letter-spacing: 0.4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+              EL INQUISIDOR HUECO DE SAN JUDE
+            </div>
+            <div style="width: 100%; height: 6px; background: #260c2b; border: 1px solid #6c2d7a; border-radius: 2px; overflow: hidden;">
+              <div id="p3d-inquisitor-hp-fill" style="width: 100%; height: 100%; background: #9b59b6; transition: width 0.15s ease;"></div>
+            </div>
+          </div>
         </div>
       </div>
 
       <!-- Beast: Acechador de Raíces 3D Target HUD -->
-      <div id="p3d-root-prowler-hud" style="position: absolute; top: 8px; left: 50%; transform: translateX(-50%); background: rgba(18, 12, 28, 0.94); border: 1.2px solid #bb44ff; border-radius: 4px; padding: 4px 12px; width: 230px; text-align: center; box-shadow: 0 4px 20px rgba(187, 68, 255, 0.45); display: none;">
-        <div style="font-size: 7.2px; font-weight: bold; color: #eeddff; margin-bottom: 2px; letter-spacing: 0.4px;">
-          🌿 ACECHADOR DE RAÍCES DEL SAUCE NEGRO 🌿
-        </div>
-        <div style="width: 100%; height: 5px; background: #231233; border: 1px solid #7722aa; border-radius: 2px; overflow: hidden;">
-          <div id="p3d-root-prowler-hp-fill" style="width: 100%; height: 100%; background: #bb44ff; transition: width 0.15s ease;"></div>
+      <div id="p3d-root-prowler-hud" style="position: absolute; top: 8px; left: 50%; transform: translateX(-50%); background: rgba(16, 10, 28, 0.95); border: 1.3px solid #bb44ff; border-radius: 5px; padding: 4px 10px; width: 286px; box-shadow: 0 4px 20px rgba(187, 68, 255, 0.45); display: none;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <img src="/assets/characters/portrait_root_prowler.png" alt="Acechador" style="width: 28px; height: 28px; border: 1px solid #d4af37; border-radius: 4px; background: #07030d; image-rendering: pixelated; flex-shrink: 0;" />
+          <div style="flex: 1; min-width: 0;">
+            <div style="font-size: 9px; font-weight: bold; color: #eeddff; margin-bottom: 3px; letter-spacing: 0.4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+              ACECHADOR DE RAÍCES DEL SAUCE
+            </div>
+            <div style="width: 100%; height: 6px; background: #231233; border: 1px solid #7722aa; border-radius: 2px; overflow: hidden;">
+              <div id="p3d-root-prowler-hp-fill" style="width: 100%; height: 100%; background: #bb44ff; transition: width 0.15s ease;"></div>
+            </div>
+          </div>
         </div>
       </div>
 
       <!-- Boss Act II: Guardián del Crisol 3D Target HUD -->
-      <div id="p3d-crucible-guardian-hud" style="position: absolute; top: 8px; left: 50%; transform: translateX(-50%); background: rgba(28, 14, 8, 0.94); border: 1.2px solid #ff7722; border-radius: 4px; padding: 4px 12px; width: 230px; text-align: center; box-shadow: 0 4px 20px rgba(255, 119, 34, 0.45); display: none;">
-        <div style="font-size: 7.2px; font-weight: bold; color: #ffd2aa; margin-bottom: 2px; letter-spacing: 0.4px;">
-          🔨 EL GUARDIÁN DEL CRISOL DE BRONCE 🔨
-        </div>
-        <div style="width: 100%; height: 5px; background: #331508; border: 1px solid #a04000; border-radius: 2px; overflow: hidden;">
-          <div id="p3d-crucible-guardian-hp-fill" style="width: 100%; height: 100%; background: #ff7722; transition: width 0.15s ease;"></div>
+      <div id="p3d-crucible-guardian-hud" style="position: absolute; top: 8px; left: 50%; transform: translateX(-50%); background: rgba(24, 12, 8, 0.95); border: 1.3px solid #ff7722; border-radius: 5px; padding: 4px 10px; width: 286px; box-shadow: 0 4px 20px rgba(255, 119, 34, 0.45); display: none;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <img src="/assets/characters/portrait_crucible_guardian.png" alt="Crisol" style="width: 28px; height: 28px; border: 1px solid #d4af37; border-radius: 4px; background: #07030d; image-rendering: pixelated; flex-shrink: 0;" />
+          <div style="flex: 1; min-width: 0;">
+            <div style="font-size: 9px; font-weight: bold; color: #ffd2aa; margin-bottom: 3px; letter-spacing: 0.4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+              EL GUARDIÁN DEL CRISOL DE BRONCE
+            </div>
+            <div style="width: 100%; height: 6px; background: #331508; border: 1px solid #a04000; border-radius: 2px; overflow: hidden;">
+              <div id="p3d-crucible-guardian-hp-fill" style="width: 100%; height: 100%; background: #ff7722; transition: width 0.15s ease;"></div>
+            </div>
+          </div>
         </div>
       </div>
 
       <!-- Boss Act III: Capitán Áureo Vane 3D Target HUD -->
-      <div id="p3d-captain-vane-hud" style="position: absolute; top: 8px; left: 50%; transform: translateX(-50%); background: rgba(30, 24, 8, 0.94); border: 1.2px solid #ffd700; border-radius: 4px; padding: 4px 12px; width: 230px; text-align: center; box-shadow: 0 4px 20px rgba(255, 215, 0, 0.45); display: none;">
-        <div style="font-size: 7.2px; font-weight: bold; color: #fff3aa; margin-bottom: 2px; letter-spacing: 0.4px;">
-          🛡️ CAPITÁN ÁUREO VANE — ESCUDO DE TORRE 🛡️
-        </div>
-        <div style="width: 100%; height: 5px; background: #382c0a; border: 1px solid #b8860b; border-radius: 2px; overflow: hidden;">
-          <div id="p3d-captain-vane-hp-fill" style="width: 100%; height: 100%; background: #ffd700; transition: width 0.15s ease;"></div>
+      <div id="p3d-captain-vane-hud" style="position: absolute; top: 8px; left: 50%; transform: translateX(-50%); background: rgba(26, 20, 8, 0.95); border: 1.3px solid #ffd700; border-radius: 5px; padding: 4px 10px; width: 286px; box-shadow: 0 4px 20px rgba(255, 215, 0, 0.45); display: none;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <img src="/assets/characters/portrait_captain_vane.png" alt="Capitán Vane" style="width: 28px; height: 28px; border: 1px solid #d4af37; border-radius: 4px; background: #07030d; image-rendering: pixelated; flex-shrink: 0;" />
+          <div style="flex: 1; min-width: 0;">
+            <div style="font-size: 9px; font-weight: bold; color: #fff3aa; margin-bottom: 3px; letter-spacing: 0.4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+              CAPITÁN ÁUREO VANE — ESCUDO SOLAR
+            </div>
+            <div style="width: 100%; height: 6px; background: #382c0a; border: 1px solid #b8860b; border-radius: 2px; overflow: hidden;">
+              <div id="p3d-captain-vane-hp-fill" style="width: 100%; height: 100%; background: #ffd700; transition: width 0.15s ease;"></div>
+            </div>
+          </div>
         </div>
       </div>
 
       <!-- Boss Act IV: Rex Malphas 3D Target HUD -->
-      <div id="p3d-rex-malphas-hud" style="position: absolute; top: 8px; left: 50%; transform: translateX(-50%); background: rgba(28, 8, 28, 0.94); border: 1.2px solid #cc44ff; border-radius: 4px; padding: 4px 12px; width: 230px; text-align: center; box-shadow: 0 4px 20px rgba(204, 68, 255, 0.45); display: none;">
-        <div style="font-size: 7.2px; font-weight: bold; color: #eeddff; margin-bottom: 2px; letter-spacing: 0.4px;">
-          👑 REX MALPHAS — EL DÉSPOTA ASTRAL (ALARIC) 👑
-        </div>
-        <div style="width: 100%; height: 5px; background: #260a2b; border: 1px solid #7c1d8c; border-radius: 2px; overflow: hidden;">
-          <div id="p3d-rex-malphas-hp-fill" style="width: 100%; height: 100%; background: #cc44ff; transition: width 0.15s ease;"></div>
+      <div id="p3d-rex-malphas-hud" style="position: absolute; top: 8px; left: 50%; transform: translateX(-50%); background: rgba(24, 8, 28, 0.95); border: 1.3px solid #cc44ff; border-radius: 5px; padding: 4px 10px; width: 286px; box-shadow: 0 4px 20px rgba(204, 68, 255, 0.45); display: none;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <img src="/assets/characters/portrait_malphas.png" alt="Rex Malphas" style="width: 28px; height: 28px; border: 1px solid #d4af37; border-radius: 4px; background: #07030d; image-rendering: pixelated; flex-shrink: 0;" />
+          <div style="flex: 1; min-width: 0;">
+            <div style="font-size: 9px; font-weight: bold; color: #eeddff; margin-bottom: 3px; letter-spacing: 0.4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+              REX MALPHAS — EL DÉSPOTA ASTRAL
+            </div>
+            <div style="width: 100%; height: 6px; background: #260a2b; border: 1px solid #7c1d8c; border-radius: 2px; overflow: hidden;">
+              <div id="p3d-rex-malphas-hp-fill" style="width: 100%; height: 100%; background: #cc44ff; transition: width 0.15s ease;"></div>
+            </div>
+          </div>
         </div>
       </div>
 
       <!-- Boss Act V: Astaroth Titan 3D Target HUD -->
-      <div id="p3d-astaroth-hud" style="position: absolute; top: 8px; left: 50%; transform: translateX(-50%); background: rgba(16, 5, 26, 0.96); border: 1.4px solid #ff2288; border-radius: 4px; padding: 4px 12px; width: 242px; text-align: center; box-shadow: 0 4px 24px rgba(255, 34, 136, 0.55); display: none;">
-        <div style="font-size: 7px; font-weight: bold; color: #ffaacc; margin-bottom: 2px; letter-spacing: 0.5px;">
-          🌌 ASTAROTH — PADRE DE LAS CENIZAS 🌌
-        </div>
-        <div style="width: 100%; height: 6px; background: #2b0c1e; border: 1px solid #8c1d55; border-radius: 2px; overflow: hidden;">
-          <div id="p3d-astaroth-hp-fill" style="width: 100%; height: 100%; background: #ff2288; transition: width 0.15s ease;"></div>
+      <div id="p3d-astaroth-hud" style="position: absolute; top: 8px; left: 50%; transform: translateX(-50%); background: rgba(14, 5, 24, 0.96); border: 1.4px solid #ff2288; border-radius: 5px; padding: 4px 10px; width: 288px; box-shadow: 0 4px 24px rgba(255, 34, 136, 0.55); display: none;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <img src="/assets/characters/portrait_astaroth.png" alt="Astaroth" style="width: 28px; height: 28px; border: 1px solid #d4af37; border-radius: 4px; background: #07030d; image-rendering: pixelated; flex-shrink: 0;" />
+          <div style="flex: 1; min-width: 0;">
+            <div style="font-size: 9px; font-weight: bold; color: #ffaacc; margin-bottom: 3px; letter-spacing: 0.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+              ASTAROTH — PADRE DE LAS CENIZAS
+            </div>
+            <div style="width: 100%; height: 6.5px; background: #2b0c1e; border: 1px solid #8c1d55; border-radius: 2px; overflow: hidden;">
+              <div id="p3d-astaroth-hp-fill" style="width: 100%; height: 100%; background: #ff2288; transition: width 0.15s ease;"></div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -8824,7 +8859,7 @@ export class Oakhaven3DExperience {
       '/assets/concepts/concept_elowen.png': '/assets/characters/portrait_elowen.png',
       '/assets/concepts/concept_cedric.png': '/assets/characters/portrait_cedric.png',
       '/assets/concepts/concept_morwenna.png': '/assets/characters/portrait_morwenna.png',
-      '/assets/concepts/concept_morwenna_phase2.png': '/assets/characters/portrait_morwenna.png'
+      '/assets/concepts/concept_morwenna_phase2.png': '/assets/characters/portrait_morwenna_phase2.png'
     };
     return map[url] || url;
   }
@@ -8976,14 +9011,18 @@ export class Oakhaven3DExperience {
     );
 
     const slashPos = this.playerGroup.position.clone().add(new THREE.Vector3(0, 1.15, 0)).add(slashForward.clone().multiplyScalar(1.1));
+    const slashUrl = this.hasForgedAlbaGris
+      ? '/assets/vfx/fx_alba_gris_bisect.png'
+      : (isHeavy || comboStep >= 2 ? '/assets/vfx/fx_slash_gold.png' : '/assets/vfx/fx_slash_abyss.png');
+    const slashFrames = this.hasForgedAlbaGris ? 8 : 4;
     this.visualDesigns.spawnVfxBillboard(
       this.scene,
       slashPos,
-      isHeavy || comboStep === 3 ? 2.3 : 1.75,
-      isHeavy || comboStep === 3 ? 2.3 : 1.75,
-      isHeavy || comboStep >= 2 || this.hasForgedAlbaGris ? '/assets/vfx/fx_slash_gold.png' : '/assets/vfx/fx_slash_abyss.png',
-      5,
-      20
+      this.hasForgedAlbaGris ? 2.6 : (isHeavy || comboStep === 3 ? 2.3 : 1.75),
+      this.hasForgedAlbaGris ? 2.6 : (isHeavy || comboStep === 3 ? 2.3 : 1.75),
+      slashUrl,
+      slashFrames,
+      18
     );
 
     // Visual Slash Animation on weapon tailored per 3-hit combo step
@@ -10105,7 +10144,7 @@ export class Oakhaven3DExperience {
       1.9,
       1.9,
       '/assets/vfx/fx_bone_shatter.png',
-      6,
+      5,
       18
     );
     this.progression.addExp(15);
@@ -10295,10 +10334,10 @@ export class Oakhaven3DExperience {
         this.scene,
         this.crucibleGuardianGroup.position.clone().add(new THREE.Vector3(0, 1.4, 0)),
         2.8,
-        2.8,
-        '/assets/vfx/fx_explosion.png',
+        2.0,
+        '/assets/vfx/fx_slag_eruption.png',
         6,
-        18
+        16
       );
       this.spawnFloatingText(this.crucibleGuardianGroup.position, `🔥 ¡CRISOL TRABADO! -${res.actualDamage} & ATURDIDO (3s)`, '#ff7722');
       this.setDialogueToast(
@@ -10899,8 +10938,8 @@ export class Oakhaven3DExperience {
       this.rexMalphasGroup.position.clone().add(new THREE.Vector3(0, 1.5, 0)),
       3.0,
       3.0,
-      '/assets/vfx/fx_flame_pillar.png',
-      6,
+      '/assets/vfx/fx_astral_time_warp.png',
+      8,
       18
     );
     this.spawnFloatingText(this.rexMalphasGroup.position, `⚡ ¡SINERGIA TRI-HÉROE! -${res.actualDamage} & LEY QUEBRADA`, '#cc44ff');
@@ -12597,7 +12636,8 @@ export class Oakhaven3DExperience {
     if (this.dungeonAreaManager.currentArea !== 'crypts_interior') return;
 
     const pPos = this.playerGroup.position;
-    for (const st of this.spikeTraps) {
+    for (let idx = 0; idx < this.spikeTraps.length; idx++) {
+      const st = this.spikeTraps[idx];
       st.trap.update(delta);
 
       // Step on detection
@@ -12615,8 +12655,9 @@ export class Oakhaven3DExperience {
         }
       }
 
-      // Animate spikes
+      // Animate 3D spikes & sync official `prop_spike_trap` billboard state (0 inactive / 2..3 deployed)
       const isUp = st.trap.state === 'TRIGGERED' || (st.trap.state === 'RESETTING' && st.trap.cooldownRemaining > 1.2);
+      this.visualDesigns.setClip(`prop_spike_trap_3d_${idx}`, isUp ? 'deployed' : 'inactive');
       const targetY = isUp ? 0.45 : -0.35;
       for (const sm of st.spikeMeshes) {
         sm.position.y = THREE.MathUtils.lerp(sm.position.y, targetY, delta * 14.0);
@@ -13371,7 +13412,7 @@ export class Oakhaven3DExperience {
         1.8,
         1.8,
         '/assets/vfx/fx_parry_spark.png',
-        5,
+        3,
         20
       );
     }
@@ -14173,9 +14214,20 @@ export class Oakhaven3DExperience {
           consecrated_ash: '/assets/icons/icon_consecrated_ash.png',
           dusk_balm: '/assets/icons/icon_dusk_balm.png',
           holy_water: '/assets/icons/icon_holy_water.png',
+          holy_fire_flask: '/assets/icons/icon_holy_fire_flask.png',
           oakhaven_crypt_key: '/assets/icons/icon_crypt_key.png',
           relic_oakhaven_cross: '/assets/icons/icon_oakhaven_cross.png',
-          relic_willow_feather: '/assets/icons/icon_black_willow_feather.png'
+          relic_willow_feather: '/assets/icons/icon_black_willow_feather.png',
+          relic_willow_fang: '/assets/icons/icon_willow_fang_daggers.png',
+          item_willow_bird: '/assets/icons/icon_carved_willow_bird.png',
+          willow_bird: '/assets/icons/icon_carved_willow_bird.png',
+          relic_willow_bird: '/assets/icons/icon_carved_willow_bird.png',
+          inquisition_seal: '/assets/icons/icon_inquisition_seal.png',
+          prophecy_tablet: '/assets/icons/icon_prophecy_tablet.png',
+          herb_silverleaf: '/assets/icons/icon_herb_silverleaf.png',
+          essence_black_willow: '/assets/icons/icon_essence_willow_blood.png',
+          arrow_fire: '/assets/icons/icon_arrow_fire.png',
+          arrow_silver: '/assets/icons/icon_arrow_silver.png'
         };
 
         if (iconMap[item.id]) {
@@ -15276,19 +15328,42 @@ export class Oakhaven3DExperience {
         const fireStock = this.arsenalManager.getArrowStock(this.inventory, 'fire');
         const silverStock = this.arsenalManager.getArrowStock(this.inventory, 'silver');
         const selected = this.arsenalManager.getSelectedArrowType();
+        const arrowIconUrl =
+          selected === 'fire'
+            ? '/assets/icons/icon_arrow_fire.png'
+            : selected === 'silver'
+              ? '/assets/icons/icon_arrow_silver.png'
+              : '/assets/icons/icon_arrow_abyssal.png';
         const typeLabel = selected === 'abyssal' ? 'Abisal (∞)' : selected === 'fire' ? `Fuego Fatuo (${fireStock})` : `Plata (${silverStock})`;
-        weaponBadge.innerHTML = `🏹 MUNICIÓN: <span style="color:#ffd700;font-weight:bold;">${typeLabel}</span> <span style="font-size:6.5px;color:#a3f7ff;">[1/2/3 o Clic]</span>`;
+        weaponBadge.innerHTML = `<img src="${arrowIconUrl}" alt="" style="width:13px;height:13px;image-rendering:pixelated;vertical-align:-2px;margin-right:4px;" />MUNICIÓN: <span style="color:#ffd700;font-weight:bold;">${typeLabel}</span> <span style="font-size:8.5px;color:#a3f7ff;">[R / Clic]</span>`;
         weaponBadge.style.cursor = 'pointer';
         weaponBadge.style.color = '#e6b8ff';
       } else {
         const flaskStock = this.arsenalManager.getFlaskStock(this.inventory);
-        const flaskLabel = flaskStock > 0 ? ` | 🏺 Frasco Sagrado (${flaskStock}) [T]` : ' | [T] Lanzar Arma';
-        const swordLabel = this.hasForgedAlbaGris ? '✨ ARMA: Alba Gris (Biseccionada)' : '⚔ ARMA: Espada Corta';
-        weaponBadge.innerText = (this.playerStats.isArmed
-          ? swordLabel
-          : '👊 DESARMADO: Pelea a puños') + flaskLabel;
+        const flaskHtml =
+          flaskStock > 0
+            ? ` · <img src="/assets/icons/icon_holy_fire_flask.png" alt="" style="width:12px;height:12px;image-rendering:pixelated;vertical-align:-2px;" /> (${flaskStock}) [T]`
+            : ' · [T] Lanzar';
+        const swordIconUrl = this.hasForgedAlbaGris
+          ? '/assets/icons/icon_dawn_grey_sword.png'
+          : '/assets/icons/icon_weapon_short_sword.png';
+        const swordName = this.hasForgedAlbaGris ? 'Alba Gris' : 'Espada Corta';
+        weaponBadge.innerHTML = this.playerStats.isArmed
+          ? `<img src="${swordIconUrl}" alt="" style="width:13px;height:13px;image-rendering:pixelated;vertical-align:-2px;margin-right:4px;" />${swordName}${flaskHtml}`
+          : `DESARMADO (Puños)${flaskHtml}`;
         weaponBadge.style.cursor = 'default';
         weaponBadge.style.color = this.playerStats.isArmed ? (this.hasForgedAlbaGris ? '#88eeff' : '#e2d4f0') : '#ffaa55';
+      }
+    }
+
+    const morwennaPortraitEl = this.uiOverlay.querySelector('#p3d-boss-morwenna-portrait') as HTMLImageElement | null;
+    if (morwennaPortraitEl) {
+      const targetMorwennaSrc =
+        this.morwennaPhase === 2
+          ? '/assets/characters/portrait_morwenna_phase2.png'
+          : '/assets/characters/portrait_morwenna.png';
+      if (!morwennaPortraitEl.src.endsWith(targetMorwennaSrc)) {
+        morwennaPortraitEl.src = targetMorwennaSrc;
       }
     }
 
@@ -15455,11 +15530,14 @@ export class Oakhaven3DExperience {
           walk: { url: '/assets/characters/thomas_walk.png', frames: 8, fps: 12, loop: true },
           run: { url: '/assets/characters/thomas_run.png', frames: 8, fps: 14, loop: true },
           slash_light: { url: '/assets/characters/thomas_slash_light.png', frames: 5, fps: 16, loop: false },
+          combo_slash_2: { url: '/assets/characters/thomas_combo_slash_2.png', frames: 5, fps: 15, loop: false },
           slash_heavy: { url: '/assets/characters/thomas_slash_heavy.png', frames: 7, fps: 14, loop: false },
+          alba_gris_idle: { url: '/assets/characters/thomas_alba_gris_idle.png', frames: 6, fps: 8, loop: true },
+          alba_gris_slash: { url: '/assets/characters/thomas_alba_gris_slash.png', frames: 8, fps: 16, loop: false },
           guard: { url: '/assets/characters/thomas_guard.png', frames: 3, fps: 8, loop: true },
           parry: { url: '/assets/characters/thomas_parry.png', frames: 4, fps: 16, loop: false },
           dodge: { url: '/assets/characters/thomas_dodge.png', frames: 6, fps: 16, loop: false },
-          cast_heal: { url: '/assets/characters/thomas_guard.png', frames: 3, fps: 10, loop: false },
+          cast_heal: { url: '/assets/characters/thomas_throw_flask.png', frames: 6, fps: 14, loop: false },
           hurt: { url: '/assets/characters/thomas_hurt.png', frames: 3, fps: 12, loop: false },
           death: { url: '/assets/characters/thomas_death.png', frames: 8, fps: 8, loop: false },
           unarmed_idle: { url: '/assets/characters/thomas_unarmed_idle.png', frames: 4, fps: 8, loop: true },
@@ -15486,6 +15564,9 @@ export class Oakhaven3DExperience {
           run: { url: '/assets/characters/khaterine_run.png', frames: 8, fps: 14, loop: true },
           shoot_light: { url: '/assets/characters/khaterine_shoot_light.png', frames: 4, fps: 16, loop: false },
           shoot_heavy: { url: '/assets/characters/khaterine_shoot_heavy.png', frames: 6, fps: 14, loop: false },
+          shoot_fire: { url: '/assets/characters/khaterine_shoot_fire.png', frames: 6, fps: 14, loop: false },
+          shoot_silver: { url: '/assets/characters/khaterine_shoot_silver.png', frames: 6, fps: 14, loop: false },
+          echo_vortex: { url: '/assets/characters/khaterine_echo_vortex.png', frames: 8, fps: 16, loop: false },
           dodge: { url: '/assets/characters/khaterine_dodge.png', frames: 5, fps: 16, loop: false },
           ward: { url: '/assets/characters/khaterine_ward.png', frames: 5, fps: 10, loop: true },
           cast_heal: { url: '/assets/characters/khaterine_ward.png', frames: 5, fps: 10, loop: false },
@@ -15734,14 +15815,16 @@ export class Oakhaven3DExperience {
         this.inquisitorGroup,
         2.5,
         2.5,
-        1.3,
+        1.28,
         'patrol',
         {
-          patrol: { url: '/assets/enemies/zealot_patrol.png', frames: 6, fps: 8, loop: true },
-          windup: { url: '/assets/enemies/zealot_windup.png', frames: 5, fps: 10, loop: true },
-          whip: { url: '/assets/enemies/zealot_whip_slam.png', frames: 6, fps: 14, loop: false },
-          stun: { url: '/assets/enemies/zealot_stun.png', frames: 4, fps: 8, loop: true },
-          death: { url: '/assets/enemies/zealot_death.png', frames: 6, fps: 10, loop: false }
+          idle: { url: '/assets/enemies/inquisitor_idle.png', frames: 6, fps: 8, loop: true },
+          patrol: { url: '/assets/enemies/inquisitor_walk.png', frames: 6, fps: 8, loop: true },
+          windup: { url: '/assets/enemies/inquisitor_shield_block.png', frames: 4, fps: 12, loop: false },
+          mace_swing: { url: '/assets/enemies/inquisitor_mace_swing.png', frames: 6, fps: 14, loop: false },
+          holy_slam: { url: '/assets/enemies/inquisitor_holy_slam.png', frames: 8, fps: 12, loop: false },
+          stun: { url: '/assets/enemies/inquisitor_stun_death.png', frames: 6, startFrame: 0, endFrame: 1, fps: 10, loop: false },
+          death: { url: '/assets/enemies/inquisitor_stun_death.png', frames: 6, startFrame: 2, endFrame: 5, fps: 10, loop: false }
         },
         true
       );
@@ -15751,17 +15834,17 @@ export class Oakhaven3DExperience {
       this.visualDesigns.attachAnimatedBillboard(
         'boss_root_prowler',
         this.rootProwlerGroup,
-        2.4,
-        1.8,
-        0.95,
+        2.55,
+        1.7,
+        0.92,
         'patrol',
         {
-          patrol: { url: '/assets/enemies/hound_patrol.png', frames: 6, fps: 10, loop: true },
-          alert: { url: '/assets/enemies/hound_alert.png', frames: 4, fps: 10, loop: false },
-          run: { url: '/assets/enemies/hound_run.png', frames: 6, fps: 14, loop: true },
-          pounce: { url: '/assets/enemies/hound_pounce.png', frames: 5, fps: 14, loop: false },
-          stun: { url: '/assets/enemies/hound_stun.png', frames: 4, fps: 8, loop: true },
-          death: { url: '/assets/enemies/hound_death.png', frames: 5, fps: 10, loop: false }
+          patrol: { url: '/assets/enemies/root_prowler_patrol.png', frames: 6, fps: 10, loop: true },
+          alert: { url: '/assets/enemies/root_prowler_alert.png', frames: 4, fps: 10, loop: false },
+          run: { url: '/assets/enemies/root_prowler_run.png', frames: 6, fps: 14, loop: true },
+          pounce: { url: '/assets/enemies/root_prowler_pounce.png', frames: 6, fps: 14, loop: false },
+          stun: { url: '/assets/enemies/root_prowler_stun.png', frames: 4, fps: 8, loop: true },
+          death: { url: '/assets/enemies/root_prowler_death.png', frames: 6, fps: 10, loop: false }
         },
         true
       );
@@ -15771,15 +15854,17 @@ export class Oakhaven3DExperience {
       this.visualDesigns.attachAnimatedBillboard(
         'boss_crucible',
         this.crucibleGuardianGroup,
-        2.8,
-        2.8,
-        1.45,
+        2.9,
+        2.9,
+        1.48,
         'idle',
         {
-          idle: { url: '/assets/enemies/zealot_patrol.png', frames: 6, fps: 8, loop: true },
-          attack: { url: '/assets/enemies/zealot_whip_slam.png', frames: 6, fps: 14, loop: false },
-          stun: { url: '/assets/enemies/zealot_stun.png', frames: 4, fps: 8, loop: true },
-          death: { url: '/assets/enemies/zealot_death.png', frames: 6, fps: 10, loop: false }
+          idle: { url: '/assets/enemies/crucible_guardian_idle.png', frames: 6, fps: 8, loop: true },
+          walk: { url: '/assets/enemies/crucible_guardian_walk.png', frames: 6, fps: 8, loop: true },
+          hammer_slam: { url: '/assets/enemies/crucible_guardian_hammer_slam.png', frames: 7, fps: 12, loop: false },
+          slag_burst: { url: '/assets/enemies/crucible_guardian_slag_burst.png', frames: 8, fps: 12, loop: false },
+          stun: { url: '/assets/enemies/crucible_guardian_stun.png', frames: 4, fps: 8, loop: true },
+          death: { url: '/assets/enemies/crucible_guardian_death.png', frames: 8, fps: 10, loop: false }
         },
         true
       );
@@ -15794,10 +15879,12 @@ export class Oakhaven3DExperience {
         1.35,
         'idle',
         {
-          idle: { url: '/assets/enemies/skeleton_patrol.png', frames: 6, fps: 8, loop: true },
-          attack: { url: '/assets/enemies/skeleton_cleave.png', frames: 6, fps: 14, loop: false },
-          stun: { url: '/assets/enemies/skeleton_stun.png', frames: 4, fps: 8, loop: true },
-          death: { url: '/assets/enemies/skeleton_collapse.png', frames: 6, fps: 10, loop: false }
+          idle: { url: '/assets/enemies/captain_vane_guard_idle.png', frames: 6, fps: 8, loop: true },
+          march: { url: '/assets/enemies/captain_vane_march.png', frames: 6, fps: 10, loop: true },
+          shield_bash: { url: '/assets/enemies/captain_vane_shield_bash.png', frames: 6, fps: 14, loop: false },
+          verdict_slash: { url: '/assets/enemies/captain_vane_verdict_slash.png', frames: 7, fps: 14, loop: false },
+          stun: { url: '/assets/enemies/captain_vane_shield_break_stun.png', frames: 5, fps: 10, loop: false },
+          death: { url: '/assets/enemies/captain_vane_death.png', frames: 6, fps: 8, loop: false }
         },
         true
       );
@@ -15807,16 +15894,17 @@ export class Oakhaven3DExperience {
       this.visualDesigns.attachAnimatedBillboard(
         'boss_malphas',
         this.rexMalphasGroup,
-        2.8,
-        2.8,
-        1.45,
+        2.9,
+        2.9,
+        1.48,
         'idle',
         {
-          idle: { url: '/assets/enemies/morwenna_levitate_idle.png', frames: 6, fps: 8, loop: true },
-          attack: { url: '/assets/enemies/morwenna_p2_lunge.png', frames: 6, fps: 14, loop: false },
-          phase2: { url: '/assets/enemies/morwenna_p2_idle.png', frames: 6, fps: 10, loop: true },
-          stun: { url: '/assets/enemies/morwenna_p2_stun.png', frames: 4, fps: 8, loop: true },
-          death: { url: '/assets/enemies/morwenna_p2_death.png', frames: 8, fps: 10, loop: false }
+          idle: { url: '/assets/enemies/malphas_astral_idle.png', frames: 6, fps: 8, loop: true },
+          solar_combo: { url: '/assets/enemies/malphas_solar_combo.png', frames: 8, fps: 14, loop: false },
+          phase2_transform: { url: '/assets/enemies/malphas_phase2_transform.png', frames: 8, fps: 12, loop: false },
+          ley_del_deseo: { url: '/assets/enemies/malphas_ley_del_deseo_warp.png', frames: 8, fps: 16, loop: false },
+          stun: { url: '/assets/enemies/malphas_stun.png', frames: 4, fps: 8, loop: true },
+          death: { url: '/assets/enemies/malphas_death.png', frames: 8, fps: 8, loop: false }
         },
         true
       );
@@ -15826,17 +15914,67 @@ export class Oakhaven3DExperience {
       this.visualDesigns.attachAnimatedBillboard(
         'boss_astaroth',
         this.astarothGroup,
-        3.6,
-        3.6,
-        1.85,
+        3.8,
+        3.8,
+        1.92,
         'idle',
         {
-          idle: { url: '/assets/enemies/morwenna_p2_idle.png', frames: 6, fps: 10, loop: true },
-          attack: { url: '/assets/enemies/morwenna_p2_whirlwind.png', frames: 8, fps: 16, loop: true },
-          stun: { url: '/assets/enemies/morwenna_p2_stun.png', frames: 4, fps: 8, loop: true },
-          death: { url: '/assets/enemies/morwenna_p2_death.png', frames: 8, fps: 10, loop: false }
+          idle: { url: '/assets/enemies/astaroth_cosmic_idle.png', frames: 6, fps: 8, loop: true },
+          meteor_storm: { url: '/assets/enemies/astaroth_meteor_storm.png', frames: 8, fps: 12, loop: false },
+          black_sun_burst: { url: '/assets/enemies/astaroth_black_sun_burst.png', frames: 8, fps: 14, loop: false },
+          stun: { url: '/assets/enemies/astaroth_core_exposed_stun.png', frames: 4, fps: 8, loop: true },
+          death: { url: '/assets/enemies/astaroth_purified_collapse.png', frames: 8, fps: 10, loop: false },
+          dawn_birth: { url: '/assets/enemies/astaroth_dawn_birth.png', frames: 6, fps: 8, loop: false }
         },
-        false
+        true
+      );
+    }
+
+    if (this.martinAllyGroup) {
+      this.visualDesigns.attachAnimatedBillboard(
+        'ally_martin',
+        this.martinAllyGroup,
+        1.8,
+        1.8,
+        0.96,
+        'prisoner',
+        {
+          prisoner: { url: '/assets/characters/npc_martin_prisoner.png', frames: 4, fps: 8, loop: true },
+          attack: { url: '/assets/characters/npc_martin_attack.png', frames: 5, fps: 12, loop: true }
+        },
+        true
+      );
+    }
+
+    if (this.tobiasAllyGroup) {
+      this.visualDesigns.attachAnimatedBillboard(
+        'ally_tobias',
+        this.tobiasAllyGroup,
+        1.65,
+        1.65,
+        0.9,
+        'idle',
+        {
+          idle: { url: '/assets/characters/npc_tobias_acolyte.png', frames: 4, fps: 8, loop: true }
+        },
+        true
+      );
+    }
+
+    if (this.shalemLionGroup) {
+      this.visualDesigns.attachAnimatedBillboard(
+        'ally_shalem_lion',
+        this.shalemLionGroup,
+        2.5,
+        2.5,
+        1.25,
+        'idle',
+        {
+          idle: { url: '/assets/characters/shalem_lion_idle.png', frames: 6, fps: 10, loop: true },
+          pounce: { url: '/assets/characters/shalem_lion_pounce.png', frames: 6, fps: 14, loop: false },
+          roar: { url: '/assets/characters/shalem_lion_roar.png', frames: 6, fps: 12, loop: false }
+        },
+        true
       );
     }
 
@@ -15890,24 +16028,76 @@ export class Oakhaven3DExperience {
         this.visualDesigns.attachAnimatedBillboard(
           `prop_${prop.id}`,
           prop.mesh,
-          1.35,
-          1.9,
+          1.25,
+          1.75,
           0.55,
           'idle',
-          { idle: { url: '/assets/props/prop_soul_brazier.png', frames: 4, fps: 8, loop: true } },
+          {
+            idle: { url: '/assets/props/prop_narcotic_brazier_gold.png', frames: 4, startFrame: 0, endFrame: 2, fps: 10, loop: true },
+            destroyed: { url: '/assets/props/prop_narcotic_brazier_gold.png', frames: 4, startFrame: 3, endFrame: 3, fps: 1, loop: false }
+          },
           false
         );
       }
     });
 
-    // Attach animated prop billboards to key 3D landmarks (Sanctuary Cross, Altar, Great Pyre, Soul Braziers, Mausoleum)
+    // Attach Block D animated prop billboards to Elowen's Cauldron, Sister Altar, Spike Traps & Canonical Landmarks
+    if (this.cauldronGroup) {
+      this.visualDesigns.attachAnimatedBillboard(
+        'prop_elowen_cauldron_3d',
+        this.cauldronGroup,
+        1.45,
+        1.45,
+        0.72,
+        'idle',
+        { idle: { url: '/assets/props/prop_elowen_cauldron.png', frames: 6, fps: 8, loop: true } },
+        false
+      );
+    }
+    if (this.sisterAltarGroup) {
+      this.visualDesigns.attachAnimatedBillboard(
+        'prop_sister_altar_3d',
+        this.sisterAltarGroup,
+        2.6,
+        2.6,
+        1.35,
+        'idle',
+        { idle: { url: '/assets/props/prop_sister_altar.png', frames: 6, fps: 8, loop: true } },
+        false
+      );
+    }
+    this.spikeTraps.forEach((st, idx) => {
+      this.visualDesigns.attachAnimatedBillboard(
+        `prop_spike_trap_3d_${idx}`,
+        st.meshGroup,
+        1.8,
+        0.9,
+        0.42,
+        'inactive',
+        {
+          inactive: { url: '/assets/props/prop_spike_trap.png', frames: 4, startFrame: 0, endFrame: 0, fps: 1, loop: false },
+          warning: { url: '/assets/props/prop_spike_trap.png', frames: 4, startFrame: 1, endFrame: 1, fps: 1, loop: false },
+          deployed: { url: '/assets/props/prop_spike_trap.png', frames: 4, startFrame: 2, endFrame: 3, fps: 12, loop: false }
+        },
+        false
+      );
+    });
+
+    // Attach animated prop billboards to key 3D landmarks across Acts I - V (including Block D canonical landmarks)
     const landmarkProps = [
       { id: 'landmark_cross', x: -4.2, y: 1.5, z: 5.5, w: 1.6, h: 2.6, url: '/assets/props/prop_sanctuary_cross.png', frames: 4, fps: 6, loop: true },
       { id: 'landmark_altar', x: -2.4, y: 1.0, z: 5.8, w: 1.8, h: 1.35, url: '/assets/props/prop_sanctuary_altar.png', frames: 4, fps: 6, loop: true },
       { id: 'landmark_great_pyre', x: 0, y: 2.3, z: -22, w: 3.4, h: 3.4, url: '/assets/props/prop_great_pyre.png', frames: 6, fps: 10, loop: true },
       { id: 'landmark_brazier_l', x: -2.5, y: 1.3, z: -31, w: 1.2, h: 1.8, url: '/assets/props/prop_soul_brazier.png', frames: 4, fps: 8, loop: true },
       { id: 'landmark_brazier_r', x: 2.5, y: 1.3, z: -31, w: 1.2, h: 1.8, url: '/assets/props/prop_soul_brazier.png', frames: 4, fps: 8, loop: true },
-      { id: 'landmark_mausoleum', x: 0, y: 2.6, z: -43.6, w: 3.8, h: 4.8, url: '/assets/props/prop_mausoleum_facade.png', frames: 4, fps: 6, loop: true }
+      { id: 'landmark_mausoleum', x: 0, y: 2.6, z: -43.6, w: 3.8, h: 4.8, url: '/assets/props/prop_mausoleum_facade.png', frames: 4, fps: 6, loop: true },
+      { id: 'landmark_great_black_willow', x: 0, y: 4.8, z: -150, w: 7.2, h: 8.6, url: '/assets/props/prop_great_black_willow.png', frames: 4, fps: 6, loop: true },
+      { id: 'landmark_salt_cage', x: -5.0, y: 4.2, z: -202, w: 2.3, h: 2.75, url: '/assets/props/prop_salt_cage_elowen.png', frames: 4, fps: 6, loop: true },
+      { id: 'landmark_bronze_bell', x: 0, y: 6.4, z: -202, w: 3.2, h: 3.2, url: '/assets/props/prop_bronze_bell.png', frames: 6, fps: 8, loop: true },
+      { id: 'landmark_crucible_furnace', x: 0, y: 2.2, z: -214, w: 4.2, h: 4.2, url: '/assets/props/prop_crucible_furnace.png', frames: 6, fps: 8, loop: true },
+      { id: 'landmark_prisoner_wagon', x: -4.2, y: 1.4, z: -260, w: 3.6, h: 2.25, url: '/assets/props/prop_prisoner_wagon.png', frames: 4, fps: 6, loop: true },
+      { id: 'landmark_astral_throne', x: 0, y: 2.3, z: -338, w: 4.2, h: 4.2, url: '/assets/props/prop_astral_throne.png', frames: 6, fps: 8, loop: true },
+      { id: 'landmark_communion_altar', x: 0, y: 1.7, z: -395, w: 2.8, h: 2.8, url: '/assets/props/prop_communion_altar_dawn.png', frames: 6, fps: 8, loop: true }
     ];
 
     landmarkProps.forEach(lp => {
@@ -15956,11 +16146,20 @@ export class Oakhaven3DExperience {
     const isMoving = this.playerVelocity.lengthSq() > 0.25;
     if (this.activeHero === 'thomas') {
       const armed = this.playerStats.isArmed;
-      let clip = armed ? 'idle' : 'unarmed_idle';
+      const usingAlbaGris = armed && this.hasForgedAlbaGris;
+      let clip = armed ? (usingAlbaGris ? 'alba_gris_idle' : 'idle') : 'unarmed_idle';
       if (this.playerStats.isDodging) {
         clip = 'dodge';
       } else if (this.isPlayerAttacking) {
-        clip = armed ? (this.attackCooldown > 0.3 ? 'slash_heavy' : 'slash_light') : 'unarmed_punch';
+        if (!armed) {
+          clip = 'unarmed_punch';
+        } else if (usingAlbaGris) {
+          clip = 'alba_gris_slash';
+        } else if (this.currentComboStep3D === 2) {
+          clip = 'combo_slash_2';
+        } else {
+          clip = this.attackCooldown > 0.3 ? 'slash_heavy' : 'slash_light';
+        }
       } else if (this.playerStats.isGuarding) {
         clip = 'guard';
       } else if (isMoving) {
@@ -15968,11 +16167,20 @@ export class Oakhaven3DExperience {
       }
       this.visualDesigns.setClip('hero_thomas', clip);
     } else {
+      const activeArrow = this.arsenalManager.getSelectedArrow();
       let clip = 'idle';
-      if (this.playerStats.isDodging || this.isDaggerVortexActive) {
+      if (this.isDaggerVortexActive) {
+        clip = 'echo_vortex';
+      } else if (this.playerStats.isDodging) {
         clip = 'dodge';
       } else if (this.isPlayerAttacking) {
-        clip = this.attackCooldown > 0.35 ? 'shoot_heavy' : 'shoot_light';
+        if (activeArrow === 'fire') {
+          clip = 'shoot_fire';
+        } else if (activeArrow === 'silver') {
+          clip = 'shoot_silver';
+        } else {
+          clip = this.attackCooldown > 0.35 ? 'shoot_heavy' : 'shoot_light';
+        }
       } else if (this.playerStats.isGuarding) {
         clip = 'ward';
       } else if (isMoving) {
@@ -16032,12 +16240,13 @@ export class Oakhaven3DExperience {
     }
     this.visualDesigns.setClip('boss_morwenna', morwennaClip);
 
-    // 4. Other Bosses Clip Sync
+    // 4. Other Bosses & Allies Clip Sync
     const inqClip =
       this.inquisitorEncounter.isDefeated ? 'death' :
       this.inquisitorEncounter.state === 'RECOVERY' ? 'stun' :
       this.inquisitorEncounter.state === 'SLAM_TELEGRAPH' ? 'windup' :
-      this.inquisitorEncounter.state === 'MELEE_ATTACK' || this.inquisitorEncounter.state === 'SLAM_IMPACT' ? 'whip' : 'patrol';
+      this.inquisitorEncounter.state === 'SLAM_IMPACT' ? 'holy_slam' :
+      this.inquisitorEncounter.state === 'MELEE_ATTACK' ? 'mace_swing' : 'patrol';
     this.visualDesigns.setClip('boss_inquisitor', inqClip);
 
     const prowlerClip =
@@ -16051,27 +16260,39 @@ export class Oakhaven3DExperience {
     const crucibleClip =
       this.crucibleGuardianEncounter.isDefeated ? 'death' :
       this.crucibleGuardianEncounter.state === 'STUNNED' ? 'stun' :
-      this.crucibleGuardianEncounter.state === 'HAMMER_SLAM' || this.crucibleGuardianEncounter.state === 'SLAG_BURST' ? 'attack' : 'idle';
+      this.crucibleGuardianEncounter.state === 'SLAG_BURST' ? 'slag_burst' :
+      this.crucibleGuardianEncounter.state === 'HAMMER_SLAM' ? 'hammer_slam' :
+      this.crucibleGuardianEncounter.state === 'CHASE' ? 'walk' : 'idle';
     this.visualDesigns.setClip('boss_crucible', crucibleClip);
 
     const vaneClip =
       this.captainVaneEncounter.isDefeated ? 'death' :
       this.captainVaneEncounter.state === 'STUNNED' ? 'stun' :
-      this.captainVaneEncounter.state === 'BASH' || this.captainVaneEncounter.state === 'GREAT_SLASH' ? 'attack' : 'idle';
+      this.captainVaneEncounter.state === 'BASH' ? 'shield_bash' :
+      this.captainVaneEncounter.state === 'GREAT_SLASH' ? 'verdict_slash' :
+      this.captainVaneEncounter.state === 'CHASE' ? 'march' : 'idle';
     this.visualDesigns.setClip('boss_vane', vaneClip);
 
     const malphasClip =
       this.rexMalphasEncounter.isDefeated ? 'death' :
       this.rexMalphasEncounter.state === 'STUNNED' ? 'stun' :
-      this.rexMalphasEncounter.state === 'SOLAR_COMBO' || this.rexMalphasEncounter.state === 'LEY_DEL_DESEO' ? 'attack' :
-      this.rexMalphasEncounter.phase === 2 ? 'phase2' : 'idle';
+      this.rexMalphasEncounter.state === 'LEY_DEL_DESEO' ? 'ley_del_deseo' :
+      this.rexMalphasEncounter.state === 'SOLAR_COMBO' ? 'solar_combo' : 'idle';
     this.visualDesigns.setClip('boss_malphas', malphasClip);
 
     const astarothClip =
       this.astarothEncounter.isDefeated ? 'death' :
       this.astarothEncounter.state === 'STUNNED' ? 'stun' :
-      this.astarothEncounter.state === 'METEOR_STORM' || this.astarothEncounter.state === 'BLACK_SUN_BURST' ? 'attack' : 'idle';
+      this.astarothEncounter.state === 'METEOR_STORM' ? 'meteor_storm' :
+      this.astarothEncounter.state === 'BLACK_SUN_BURST' ? 'black_sun_burst' : 'idle';
     this.visualDesigns.setClip('boss_astaroth', astarothClip);
+
+    if (this.isShalemLionActive) {
+      this.visualDesigns.setClip('ally_shalem_lion', this.shalemLionAttackTimer < 0.45 ? 'pounce' : 'idle');
+    }
+    if (this.martinAllyGroup?.visible) {
+      this.visualDesigns.setClip('ally_martin', !this.captainVaneEncounter.isDefeated && this.hasFreedRefugees ? 'attack' : 'prisoner');
+    }
 
     // 5. Camino B: Sync any loaded .GLB / .GLTF 3D model animation clips
     const heroGlbState: 'idle' | 'walk' | 'run' | 'attack' | 'dodge' | 'guard' | 'death' =
@@ -16080,11 +16301,15 @@ export class Oakhaven3DExperience {
       this.isPlayerAttacking ? 'attack' :
       this.playerStats.isGuarding ? 'guard' :
       isMoving ? 'run' : 'idle';
+    const isCrucibleAtk = crucibleClip === 'hammer_slam' || crucibleClip === 'slag_burst';
+    const isVaneAtk = vaneClip === 'shield_bash' || vaneClip === 'verdict_slash';
+    const isMalphasAtk = malphasClip === 'solar_combo' || malphasClip === 'ley_del_deseo';
+    const isAstarothAtk = astarothClip === 'meteor_storm' || astarothClip === 'black_sun_burst';
     this.modelLoader3D.setClipState(this.activeHero === 'khaterine' ? 'khaterine' : 'thomas', heroGlbState);
-    this.modelLoader3D.setClipState('crucible_guardian', this.crucibleGuardianEncounter.isDefeated ? 'death' : crucibleClip === 'attack' ? 'attack' : 'idle');
-    this.modelLoader3D.setClipState('captain_vane', this.captainVaneEncounter.isDefeated ? 'death' : vaneClip === 'attack' ? 'attack' : 'idle');
-    this.modelLoader3D.setClipState('rex_malphas', this.rexMalphasEncounter.isDefeated ? 'death' : malphasClip === 'attack' ? 'attack' : 'idle');
-    this.modelLoader3D.setClipState('astaroth', this.astarothEncounter.isDefeated ? 'death' : astarothClip === 'attack' ? 'attack' : 'idle');
+    this.modelLoader3D.setClipState('crucible_guardian', this.crucibleGuardianEncounter.isDefeated ? 'death' : isCrucibleAtk ? 'attack' : 'idle');
+    this.modelLoader3D.setClipState('captain_vane', this.captainVaneEncounter.isDefeated ? 'death' : isVaneAtk ? 'attack' : 'idle');
+    this.modelLoader3D.setClipState('rex_malphas', this.rexMalphasEncounter.isDefeated ? 'death' : isMalphasAtk ? 'attack' : 'idle');
+    this.modelLoader3D.setClipState('astaroth', this.astarothEncounter.isDefeated ? 'death' : isAstarothAtk ? 'attack' : 'idle');
   }
 
   public toggleDesignsModal(): void {

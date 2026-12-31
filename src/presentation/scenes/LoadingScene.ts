@@ -68,21 +68,23 @@ export class LoadingScene extends Phaser.Scene {
   }
 
   public preload(): void {
-    // Ensure all 5 high-resolution artwork images are cached
-    if (!this.textures.exists('loading_shalem_wall')) {
-      this.load.image('loading_shalem_wall', '/assets/loading/shalem-opening.png');
-    }
-    if (!this.textures.exists('loading_bridge_journey')) {
-      this.load.image('loading_bridge_journey', '/assets/loading/road-to-londinium.png');
-    }
-    if (!this.textures.exists('loading_londinium_gate')) {
-      this.load.image('loading_londinium_gate', '/assets/loading/londinium-gates.png');
-    }
-    if (!this.textures.exists('loading_pyre_remains')) {
-      this.load.image('loading_pyre_remains', '/assets/loading/oakhaven-aftermath.png');
-    }
-    if (!this.textures.exists('loading_concept_art')) {
-      this.load.image('loading_concept_art', '/assets/loading/shalem-opening.png');
+    const loadingArtList: readonly [string, string][] = [
+      ['loading_shalem_wall', '/assets/loading/shalem-opening.png'],
+      ['loading_bridge_journey', '/assets/loading/road-to-londinium.png'],
+      ['loading_londinium_gate', '/assets/loading/londinium-gates.png'],
+      ['loading_pyre_remains', '/assets/loading/oakhaven-aftermath.png'],
+      ['loading_belltower_crucible', '/assets/loading/belltower-crucible.png'],
+      ['loading_inverted_cathedral', '/assets/loading/inverted-cathedral-abyss.png'],
+      ['loading_first_dawn_oakhaven', '/assets/loading/first-dawn-oakhaven.png'],
+      ['loading_eclipse_ash', '/assets/loading/eclipse-of-ash-ending.png'],
+      ['loading_san_jude_crypts', '/assets/loading/san-jude-crypts.png'],
+      ['loading_black_willow_forest', '/assets/loading/black-willow-forest.png'],
+      ['loading_concept_art', '/assets/loading/belltower-crucible.png']
+    ];
+    for (const [key, url] of loadingArtList) {
+      if (!this.textures.exists(key)) {
+        this.load.image(key, url);
+      }
     }
   }
 

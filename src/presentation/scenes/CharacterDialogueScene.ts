@@ -73,10 +73,16 @@ export class CharacterDialogueScene extends Phaser.Scene {
         text: '«Bajo esta losa tiznada... aún permanece intacto el chal gris de mi madre, Lyra. Huele a humo de leña y lluvia del Sauce Negro, tal como la noche en que me ocultó para salvarme.»'
       },
       {
+        speaker: 'Eco de Lyra',
+        portraitKey: 'portrait_lyra_echo',
+        portraitSide: 'right',
+        text: '«Un recuerdo amatista vibra en la lana gris: "Que nuestro acero jamás sirva al odio, hija mía; solo al amparo de quienes caminan sin luz."»'
+      },
+      {
         speaker: 'Thomas',
         portraitKey: 'portrait_thomas',
         portraitSide: 'left',
-        text: '«Envueltas en la lana descansan las hojas curvas gemelas: el Colmillo del Sauce Negro. Su acero vibra con el juramento de quienes protegieron la vida frente al dogma.»'
+        text: '«Envueltas en el chal descansan las hojas curvas gemelas: el Colmillo del Sauce Negro. Su acero vibra con el juramento de quienes protegieron la vida frente al dogma.»'
       },
       {
         speaker: 'Shalem',
@@ -198,7 +204,7 @@ export class CharacterDialogueScene extends Phaser.Scene {
     return [
       {
         speaker: 'Elowen',
-        portraitKey: 'elowen_campanario',
+        portraitKey: 'portrait_elowen',
         portraitSide: 'right',
         text: '«Thomas... ¡Llegaste a la torre! Morwenna me encerró aquí y vertió sal gruesa bajo mis rodillas para quebrar mi espíritu antes del traslado. Pero mi luz quebró su crisol de bronce.»'
       },
@@ -210,7 +216,7 @@ export class CharacterDialogueScene extends Phaser.Scene {
       },
       {
         speaker: 'Elowen',
-        portraitKey: 'elowen_campanario',
+        portraitKey: 'portrait_elowen',
         portraitSide: 'right',
         text: '«Toma mi pájaro de madera... Atada a él va la tira de lino que escribí con carbón: "Londinium es sacrificio. Reja suelta." Llévalo contigo. Los guardias se preparan para mover el convoy hacia el río.»'
       },
@@ -465,7 +471,7 @@ export class CharacterDialogueScene extends Phaser.Scene {
         },
         {
           speaker: 'Shalem',
-          portraitKey: 'portrait_shalem',
+          portraitKey: 'portrait_shalem_lion',
           portraitSide: 'left',
           text: '«Tenía en mis garras el contrato para liberarme y volver al Abismo. Lo quemé. No pienso dejarte morir solo frente a Astaroth, idiota... Ha sido un verdadero honor luchar a tu lado.»'
         }

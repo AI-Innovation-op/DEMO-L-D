@@ -60,21 +60,21 @@ export class CinematicScene extends Phaser.Scene {
         {
           title: 'CAPÍTULO VI — EL HUMO SOBRE OAKHAVEN',
           speaker: 'KHATERINE',
-          portraitKey: 'morwenna_crucible',
+          portraitKey: 'portrait_morwenna_phase2',
           bgKey: 'bg_oakhaven',
           text: '«La pira de Oakhaven ha sido derribada. La maza de la Inquisición yace rota en el barro, pero la victoria fue una trampa: mientras Thomas combatía, los inquisidores encerraron a Elowen en la torre del campanario, preparándola para la sal y el crisol de bronce.»'
         },
         {
           title: 'CAPÍTULO VII — LA LUZ TRAS LOS BARROTES',
           speaker: 'ELOWEN',
-          portraitKey: 'elowen_campanario',
+          portraitKey: 'portrait_elowen',
           bgKey: 'bg_belltower',
           text: '«En lo alto de la torre del campanario, Elowen contempla los dieciocho inviernos marcados en la piedra fría. Morwenna intentó purgarla con el crisol de bronce, pero la luz plateada de Elowen lo redujo a polvo. Con sus últimas fuerzas, ata una tira de lino al pájaro de madera: "Londinium es sacrificio. Reja suelta."»'
         },
         {
           title: 'CAPÍTULO VIII — EL COLMILLO DEL SAUCE NEGRO',
-          speaker: 'KHATERINE',
-          portraitKey: 'portrait_khaterine',
+          speaker: 'KHATERINE & ECO DE LYRA',
+          portraitKey: 'portrait_lyra_echo',
           bgKey: 'bg_belltower',
           text: '«Al otro lado del patio, en el granero en sombras, Khaterine retira la venda de su brazo y levanta la losa oculta. Empuña las dos hojas curvas del Colmillo del Sauce Negro y toca el chal de Lyra: "La hora de escondernos ha terminado, Shalem. Esta noche quebramos la torre."»'
         }
@@ -99,7 +99,7 @@ export class CinematicScene extends Phaser.Scene {
         {
           title: 'CAPÍTULO XI — EL MURO DE ESCUDOS ÁUREOS',
           speaker: 'SHALEM',
-          portraitKey: 'portrait_shalem',
+          portraitKey: 'portrait_captain_vane',
           bgKey: 'bg_bridge',
           text: '«El Capitán Áureo Vane y sus caballeros bloquean el paso con escudos de torre y lanzas bendecidas. Dicen defender el reino; pero solo son títeres de un rey que vendió su trono al engaño. ¡Rompe sus escudos, muchacho!»'
         }
@@ -109,8 +109,8 @@ export class CinematicScene extends Phaser.Scene {
       return [
         {
           title: 'CAPÍTULO XII — EL RESCATE EN EL PUENTE',
-          speaker: 'THOMAS',
-          portraitKey: 'portrait_thomas',
+          speaker: 'MARTÍN, TOBÍAS & THOMAS',
+          portraitKey: 'portrait_martin_tobias',
           bgKey: 'bg_bridge',
           text: '«El Capitán Vane ha sido derribado y los carros de prisioneros han quedado libres. Los refugiados de Oakhaven quedan al resguardo de Martín en las granjas del sur. Nuestro camino ahora solo apunta hacia arriba: las puertas doradas de Londinium se abren ante nosotros.»'
         },
@@ -167,15 +167,15 @@ export class CinematicScene extends Phaser.Scene {
         {
           title: 'EPÍLOGO I — LA PROMESA CUMPLIDA',
           speaker: 'ELOWEN',
-          portraitKey: 'elowen_campanario',
-          bgKey: 'bg_oakhaven',
+          portraitKey: 'portrait_elowen',
+          bgKey: 'bg_oakhaven_dawn',
           text: '«En el silencio del nuevo mundo, la voz de Elowen resuena con infinita dulzura desde el filo de Alba Gris: "Prometimos que encontraríamos la luz juntos, Thomas... y aquí está". La gota de luz divina asciende hacia el firmamento, disipando la niebla de dieciocho inviernos.»'
         },
         {
           title: 'EPÍLOGO II — EL PRIMER AMANECER',
           speaker: 'SHALEM',
-          portraitKey: 'portrait_shalem',
-          bgKey: 'bg_oakhaven',
+          portraitKey: 'portrait_shalem_lion',
+          bgKey: 'bg_oakhaven_dawn',
           text: '«Por primera vez en generaciones, los primeros rayos de un sol dorado y cálido bañan las colinas de Oakhaven y los campos de Albion. Thomas enfunda su espada. Shalem bosteza sobre su hombro: "Bueno, muchacho... ahora sí que nos hemos ganado ese plato de sardinas".»'
         }
       ];
@@ -355,7 +355,7 @@ export class CinematicScene extends Phaser.Scene {
         // Launch loading screen into next Act!
         const configs: Record<number, { image: string; title: string; story: string; tip: string }> = {
           2: {
-            image: 'loading_concept_art',
+            image: 'loading_belltower_crucible',
             title: 'ACTO II — EL CAMPANARIO: LA REJA SUELTA Y EL GRANERO',
             story: '«Elowen resiste el tormento de la sal gruesa en lo alto del campanario. Khaterine recupera las hojas curvas del Colmillo del Sauce Negro bajo la losa del granero. Ha llegado el momento de quebrar el asedio.»',
             tip: '«Consejo de Shalem: Habla con Elowen en su celda con [E]. Su pájaro de madera contiene el mensaje de la rebelión.»'
@@ -373,7 +373,7 @@ export class CinematicScene extends Phaser.Scene {
             tip: '«Consejo de Shalem: El Decreto Real de Malphas parece invencible... ¡Resiste sus embates hasta quebrar sus reflejos!»'
           },
           5: {
-            image: 'loading_shalem_wall',
+            image: 'loading_inverted_cathedral',
             title: 'ACTO V — LA CATEDRAL INVERTIDA: EL SOL DEL ABISMO',
             story: '«El Rex Malphas ha sido derribado y las leyes del mundo colapsan. Ante ellos se abre la sima cósmica hacia la Catedral Invertida: el templo sacrílego donde el demonio primordial Astaroth aguarda su manifestación definitiva.»',
             tip: '«Shalem: Elowen te otorgará su Gota de Luz Divina para forjar Alba Gris. ¡Usa su Onda Sagrada para purgar las sombras!»'

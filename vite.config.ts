@@ -12,7 +12,10 @@ export default defineConfig({
   },
   server: {
     port: 3000,
-    open: false
+    open: false,
+    watch: {
+      ignored: ['**/art/**', '**/Mejoras a futuro/**']
+    }
   },
   build: {
     assetsInlineLimit: 0,

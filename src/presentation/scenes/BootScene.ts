@@ -9,19 +9,10 @@ export class BootScene extends Phaser.Scene {
   }
 
   public preload(): void {
-    // 1. Load all 87 multi-frame horizontal sprite sheets (65 animations, 11 props, 11 VFX) & 14 icons
+    // 1. Load complete 115-asset Visual Pack v2 + baseline spritesheets, icons, backgrounds, portraits & HD loading art
     preloadVisualPackInPhaser(this);
 
-    // 2. Load character portraits & standalone narrative illustrations
-    this.load.image('portrait_thomas', '/assets/characters/portrait_thomas.png');
-    this.load.image('portrait_khaterine', '/assets/characters/portrait_khaterine.png');
-    this.load.image('portrait_shalem', '/assets/characters/portrait_shalem.png');
-    this.load.image('portrait_elowen', '/assets/characters/portrait_elowen.png');
-    this.load.image('portrait_cedric', '/assets/characters/portrait_cedric.png');
-    this.load.image('portrait_morwenna', '/assets/characters/portrait_morwenna.png');
-    this.load.image('portrait_malphas', '/assets/characters/portrait_malphas.png');
-    this.load.image('portrait_astaroth', '/assets/characters/portrait_astaroth.png');
-
+    // 2. Load standalone legacy narrative illustrations & title cover
     this.load.image('thomas_attack', '/assets/characters/thomas_attack.png');
     this.load.image('thomas_disarmed', '/assets/characters/thomas_disarmed.png');
     this.load.image('khaterine_attack', '/assets/characters/khaterine_attack.png');
@@ -38,13 +29,9 @@ export class BootScene extends Phaser.Scene {
     this.load.image('lamento_oakhaven', '/assets/characters/lamento_oakhaven.png');
     this.load.image('boss_astaroth', '/assets/characters/boss_astaroth.png');
 
-    // 3. Load cover & loading screen illustrations
+    // 3. Load cover & legacy loading alias
     this.load.image('title_cover', '/assets/title_cover.png');
-    this.load.image('loading_shalem_wall', '/assets/loading/shalem-opening.png');
-    this.load.image('loading_bridge_journey', '/assets/loading/road-to-londinium.png');
-    this.load.image('loading_londinium_gate', '/assets/loading/londinium-gates.png');
-    this.load.image('loading_pyre_remains', '/assets/loading/oakhaven-aftermath.png');
-    this.load.image('loading_concept_art', '/assets/loading/shalem-opening.png');
+    this.load.image('loading_concept_art', '/assets/loading/belltower-crucible.png');
   }
 
   public create(): void {

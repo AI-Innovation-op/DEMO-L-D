@@ -61,7 +61,7 @@ export const CAMPAIGN_PROLOGUE_SLIDES: readonly PrologueSlide3D[] = [
     header: '🌒 PRÓLOGO — LA NOCHE DE LA LUNA ROJA (1/3) 🌒',
     subtitle: 'La Herejía del Sauce Negro y el Juramento de las Nueve',
     body: '«En el año de la gran peste, la Iglesia del Cáliz Solar rodeó el bosque del Sauce Negro con millares de antorchas blancas. Nueve hermanas brujas fueron atadas a la pira mientras una madre agonizante daba a luz al niño Thomas. Con su último aliento sellaron el fuego negro primordial en sus venas: "No nacerás esclavo de la luz ni verdugo de la noche; serás el puente entre dos mundos."»',
-    imageUrl: '/assets/loading/shalem-opening.png',
+    imageUrl: '/assets/loading/black-willow-forest.png',
     accentColor: '#ff5544'
   },
   {
