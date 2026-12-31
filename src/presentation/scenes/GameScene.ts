@@ -85,9 +85,16 @@ export class GameScene extends Phaser.Scene {
   private droppedWeaponSprites: Map<string, Phaser.GameObjects.Container> = new Map();
   private scenarioProps: Phaser.GameObjects.GameObject[] = [];
 
-  // Tactical Healing Flasks (Bálsamos de la Doncella [H] / LT) & Post-Hit I-Frames
+  // Tactical Healing Flasks (Bálsamos de la Doncella [H] / LT), Alchemy Cauldron & Act I Optional Sub-Incursions
   private maidenBalmsCount: number = 3;
-  private readonly maxMaidenBalms: number = 3;
+  private maxMaidenBalms: number = 3;
+  private cauldronCooldownUntilMs2D: number = 0;
+  public activeSubZone2D: 'none' | 'san_jude_crypts' | 'black_willow_forest' = 'none';
+  private act1MorwennaClearedBeforeSubZone2D: boolean = false;
+  private hasClearedCryptIncursion2D: boolean = false;
+  private hasClearedWillowIncursion2D: boolean = false;
+  private isSubZoneCleared2D: boolean = false;
+  private returnFromSubZoneX2D?: number;
   private postHitInvulnTimer: number = 0;
 
   // Boss
@@ -204,6 +211,10 @@ export class GameScene extends Phaser.Scene {
     | 'finisher'
     | 'elowen'
     | 'cedric'
+    | 'cauldron'
+    | 'crypt_incursion'
+    | 'subzone_return'
+    | 'subzone_advance'
     | 'censer'
     | 'shalem'
     | 'ally'
@@ -300,10 +311,27 @@ export class GameScene extends Phaser.Scene {
     super('GameScene');
   }
 
-  public init(data: { characterId?: CharacterId; scenarioIndex?: number }): void {
+  public init(data: {
+    characterId?: CharacterId;
+    scenarioIndex?: number;
+    subZone2D?: 'none' | 'san_jude_crypts' | 'black_willow_forest';
+    act1MorwennaCleared?: boolean;
+    cryptCleared?: boolean;
+    willowCleared?: boolean;
+    returnX2D?: number;
+    maxBalms2D?: number;
+  }): void {
     const session = SessionStateStore.getInstance();
     const charId = data.characterId || session.leaderId || 'thomas';
     this.initialScenario = data.scenarioIndex || session.currentAct || 1;
+    this.activeSubZone2D = data.subZone2D || 'none';
+    this.act1MorwennaClearedBeforeSubZone2D = data.act1MorwennaCleared ?? false;
+    this.hasClearedCryptIncursion2D = data.cryptCleared ?? false;
+    this.hasClearedWillowIncursion2D = data.willowCleared ?? false;
+    this.returnFromSubZoneX2D = data.returnX2D;
+    this.maxMaidenBalms = data.maxBalms2D ?? (this.hasClearedWillowIncursion2D ? 4 : 3);
+    this.isSubZoneCleared2D = false;
+    this.cauldronCooldownUntilMs2D = 0;
 
     if (charId === 'thomas') {
       this.player = Character.createThomas();
@@ -364,7 +392,7 @@ export class GameScene extends Phaser.Scene {
     this.weatherEmitter2D = undefined;
     this.parallaxElements2D.forEach(el => el.destroy());
     this.parallaxElements2D = [];
-    if (this.initialScenario === 1) {
+    if (this.initialScenario === 1 && this.activeSubZone2D === 'none' && !this.returnFromSubZoneX2D) {
       this.canonEvents2D.resetAll();
     }
     this.lastGuardPressTime = 0;
@@ -634,9 +662,14 @@ export class GameScene extends Phaser.Scene {
     this.updateDroppedWeapons();
     this.updateProximityInteractions();
 
-    // Proximity next-level auto-transition when walking into the eastern exit portal of a cleared act!
+    // Proximity next-level auto-transition when walking into the eastern exit portal of a cleared act or sub-zone!
     const exitTriggerX = this.exitPortalZone ? this.exitPortalZone.x - 22 : WORLD_2D.MAX_X - 35;
-    if (this.isActCleared && !this.isTransitioningAct && this.player.position.x >= exitTriggerX) {
+    if (this.activeSubZone2D !== 'none') {
+      if (this.isSubZoneCleared2D && !this.isTransitioningAct && this.exitPortalZone && this.player.position.x >= exitTriggerX) {
+        this.advanceFromClearedSubZone2D();
+        return;
+      }
+    } else if (this.isActCleared && !this.isTransitioningAct && this.player.position.x >= exitTriggerX) {
       if (this.currentScenario === 6) {
         this.launchFinalCreditsFromEpilogue();
         return;
@@ -672,8 +705,16 @@ export class GameScene extends Phaser.Scene {
 
     const gp = this.gamepadAdapter.poll();
 
-    // Quick Next-Level actions when Act is cleared
-    if (this.isActCleared && !this.isTransitioningAct) {
+    // Quick Next-Level actions when Sub-Zone or Act is cleared
+    if (this.activeSubZone2D !== 'none' && this.isSubZoneCleared2D && !this.isTransitioningAct) {
+      if (
+        (this.keyEnter && Phaser.Input.Keyboard.JustDown(this.keyEnter)) ||
+        (this.keySpace && Phaser.Input.Keyboard.JustDown(this.keySpace))
+      ) {
+        this.advanceFromClearedSubZone2D();
+        return;
+      }
+    } else if (this.isActCleared && !this.isTransitioningAct) {
       if (
         (this.keyEnter && Phaser.Input.Keyboard.JustDown(this.keyEnter)) ||
         (this.keySpace && Phaser.Input.Keyboard.JustDown(this.keySpace) && this.currentScenario !== 6)
@@ -774,7 +815,12 @@ export class GameScene extends Phaser.Scene {
         this.scene.launch('ShalemMinigameScene', {
           player: this.player,
           shalem: this.shalem,
-          audio: this.audio
+          audio: this.audio,
+          onWeaponUnlocked: (weaponId: string) => {
+            if (!this.unlockedWeaponIds.includes(weaponId)) {
+              this.unlockedWeaponIds.push(weaponId);
+            }
+          }
         });
         return;
       } else {
@@ -1010,15 +1056,23 @@ export class GameScene extends Phaser.Scene {
     const py = this.playerSprite.y;
     let label = '';
 
-    if (this.currentScenario === 1) {
+    if (this.activeSubZone2D === 'san_jude_crypts') {
+      label = this.isSubZoneCleared2D
+        ? '📍 CRIPTAS DE SAN JUDAS · ✦ Inquisidor purificado · Avanza al este al Bosque del Sauce [E / ENTER]'
+        : '📍 CRIPTAS DE SAN JUDAS (CAPS. IV–V) · ⚔ Derrota al Inquisidor Hueco o sube al oeste [E]';
+    } else if (this.activeSubZone2D === 'black_willow_forest') {
+      label = this.isSubZoneCleared2D
+        ? '📍 BOSQUE DEL SAUCE NEGRO · ✦ Bendición del Sauce obtenida · Regresa a Oakhaven al este [E / ENTER]'
+        : '📍 BOSQUE DEL SAUCE NEGRO (CAP. VI) · 🌿 Vence al Acechador de Raíces junto al Gran Sauce';
+    } else if (this.currentScenario === 1) {
       if (px < 225) {
-        label = '📍 ATRIO DE SAN JUDE (CAP. I) · 🐈‍⬛ Habla con Padre Cedric [E] o sube al Roble';
+        label = '📍 ATRIO DE SAN JUDE (CAP. I) · 🐈‍⬛ Habla con Padre Cedric o destila en el Caldero [E]';
       } else if (px <= 425 && py < 215) {
         label = '📍 COLINA DEL VIEJO ROBLE (CAP. II) · 🐈‍⬛ Entrega el Pájaro de Sauce a Elowen [E]';
       } else if (px <= 740) {
         label = '📍 PLAZA DE LA GRAN PIRA (CAP. III) · 🐈‍⬛ Derrota a Madre Morwenna y sus cohortes';
       } else {
-        label = '📍 CEMENTERIO ANTIGUO Y CRIPTAS (CAP. IV–VI) · 🐈‍⬛ Explora hacia el Mausoleo oriental';
+        label = '📍 CEMENTERIO Y MAUSOLEO DE SAN JUDAS (CAPS. IV–VI) · 🗝 Desciende a las Criptas [E]';
       }
     } else if (this.currentScenario === 2) {
       if (px < 180 && !this.canonEvents2D.hasOpenedBarnSlab) {
@@ -1106,15 +1160,30 @@ export class GameScene extends Phaser.Scene {
     this.scene.pause('GameScene');
     this.scene.launch('InventoryScene', {
       player: this.player,
+      allyChar: this.allyChar,
       prophecy: this.prophecy,
       unlockedWeaponIds: this.unlockedWeaponIds,
-      hasRosarioCedric: this.hasRosarioCedric
+      hasRosarioCedric: this.hasRosarioCedric,
+      activeArrowType: this.activeArrowType2D,
+      balmsCount: this.maidenBalmsCount,
+      maxBalms: this.maxMaidenBalms,
+      onSelectArrowType: (arrow: ArrowType2D) => {
+        this.activeArrowType2D = arrow;
+      }
     });
   }
 
   private executeContextInteraction(): void {
     if (this.activeInteractionType === 'finisher') {
       this.executeFinisherSequence();
+    } else if (this.activeInteractionType === 'cauldron') {
+      this.interactWithElowenCauldron2D();
+    } else if (this.activeInteractionType === 'crypt_incursion') {
+      this.enterAct1SubZone2D('san_jude_crypts');
+    } else if (this.activeInteractionType === 'subzone_return') {
+      this.returnFromSubZoneToOakhaven2D();
+    } else if (this.activeInteractionType === 'subzone_advance') {
+      this.advanceFromClearedSubZone2D();
     } else if (this.activeInteractionType === 'barn_slab') {
       this.interactWithBarnSlab2D();
     } else if (this.activeInteractionType === 'guilt_mirror' && this.activeMirrorIndex2D) {
@@ -1139,7 +1208,12 @@ export class GameScene extends Phaser.Scene {
         this.scene.launch('ShalemMinigameScene', {
           player: this.player,
           shalem: this.shalem,
-          audio: this.audio
+          audio: this.audio,
+          onWeaponUnlocked: (weaponId: string) => {
+            if (!this.unlockedWeaponIds.includes(weaponId)) {
+              this.unlockedWeaponIds.push(weaponId);
+            }
+          }
         });
       } else {
         this.triggerShalemBalloon(`Shalem: «${this.dialogues.getShalemSarcasm()}»`, 4000);
@@ -1158,6 +1232,307 @@ export class GameScene extends Phaser.Scene {
     } else {
       // Fallback: check weapon pickup
       this.executeWeaponPickup();
+    }
+  }
+
+  private interactWithElowenCauldron2D(): void {
+    const now = this.time.now;
+    const isAlreadyFull =
+      this.maidenBalmsCount >= this.maxMaidenBalms &&
+      this.player.stats.health >= this.player.stats.maxHealth &&
+      this.allyChar.stats.health >= this.allyChar.stats.maxHealth;
+
+    if (isAlreadyFull || now < this.cauldronCooldownUntilMs2D) {
+      this.audio.playSfx('menu_select');
+      this.triggerShalemBalloon(
+        `Shalem olfatea el vapor esmeralda: «Tus viales ya están llenos (${this.maidenBalmsCount}/${this.maxMaidenBalms}) y tu sangre intacta. No desperdicies las hojas de plata de Elowen.»`,
+        3800
+      );
+      return;
+    }
+
+    this.cauldronCooldownUntilMs2D = now + 4500;
+    this.maidenBalmsCount = this.maxMaidenBalms;
+    this.player.heal(45);
+    this.allyChar.heal(45);
+    this.player.stats.restorePosture(this.player.stats.maxPosture);
+    this.allyChar.stats.restorePosture(this.allyChar.stats.maxPosture);
+    this.audio.playHealingEmber();
+    this.spawnAnimatedVfx(202, 198, 'fx_parry_spark', 1.15, false);
+    this.playerSprite.setTint(0x88ffbb);
+    this.time.delayedCall(220, () => this.playerSprite?.clearTint());
+    this.spawnDamageNumber(
+      202,
+      168,
+      `⚗ ¡BÁLSAMOS DESTILADOS (${this.maidenBalmsCount}/${this.maxMaidenBalms})!`,
+      true,
+      '#7ef5b5'
+    );
+    this.triggerShalemBalloon(
+      'Shalem: «Infusión de hoja de plata y sabia del Sauce... sabe a demonios, pero tus Bálsamos de la Doncella [H] y tu vigor han quedado restaurados.»',
+      4800
+    );
+  }
+
+  private enterAct1SubZone2D(subZone: 'san_jude_crypts' | 'black_willow_forest'): void {
+    if (this.isTransitioningAct) return;
+    this.isTransitioningAct = true;
+    const preserveMorwennaCleared =
+      this.activeSubZone2D === 'none' ? this.isActCleared : this.act1MorwennaClearedBeforeSubZone2D;
+    this.clearActExit();
+
+    SessionStateStore.getInstance().saveSession(this.player, this.allyChar, 1, this.storyProgress);
+    this.audio.playSfx('menu_select');
+    this.cameras.main.fade(280, 0, 0, 0);
+
+    const isCrypt = subZone === 'san_jude_crypts';
+    this.time.delayedCall(300, () => {
+      if (this.scene.isActive('HUDScene')) {
+        this.scene.stop('HUDScene');
+      }
+      this.scene.start('LoadingScene', {
+        targetScene: 'GameScene',
+        targetData: {
+          characterId: this.player.id,
+          scenarioIndex: 1,
+          subZone2D: subZone,
+          act1MorwennaCleared: preserveMorwennaCleared,
+          cryptCleared: this.hasClearedCryptIncursion2D,
+          willowCleared: this.hasClearedWillowIncursion2D,
+          maxBalms2D: this.maxMaidenBalms
+        },
+        imageKey: isCrypt ? 'loading_san_jude_crypts' : 'loading_black_willow_forest',
+        chapterTitle: isCrypt
+          ? 'CAPÍTULOS IV–V — LAS CRIPTAS DE SAN JUDAS'
+          : 'CAPÍTULO VI — EL BOSQUE DEL SAUCE NEGRO',
+        storyText: isCrypt
+          ? '«Bajo el mausoleo oriental de Oakhaven descienden las bóvedas húmedas de San Judas. Entre trampas de hierro y fuegos fatuos aguarda el Inquisidor Hueco, guardián de los secretos sepultados por el Santo Oficio.»'
+          : '«Más allá de las catacumbas se abre el claro prohibido del Gran Sauce Negro, donde dieciocho años atrás las hermanas de Lyra dieron su último aliento de amor. Las raíces corruptas aún custodian su altar.»',
+        tipText: isCrypt
+          ? '«Consejo de Shalem: Vigila las chispas del suelo antes de que broten las estacas y quiebra la guardia del Inquisidor con [K] o Parry [L].»'
+          : '«Khaterine: El Acechador de Raíces es veloz, pero las Flechas Ígneas [R] abrasan su corteza corrupta.»',
+        minDurationMs: 1850
+      });
+    });
+  }
+
+  private returnFromSubZoneToOakhaven2D(): void {
+    if (this.isTransitioningAct) return;
+    this.isTransitioningAct = true;
+    this.clearActExit();
+    SessionStateStore.getInstance().saveSession(this.player, this.allyChar, 1, this.storyProgress);
+    this.audio.playSfx('menu_select');
+    this.cameras.main.fade(260, 0, 0, 0);
+
+    this.time.delayedCall(280, () => {
+      if (this.scene.isActive('HUDScene')) {
+        this.scene.stop('HUDScene');
+      }
+      this.scene.start('LoadingScene', {
+        targetScene: 'GameScene',
+        targetData: {
+          characterId: this.player.id,
+          scenarioIndex: 1,
+          subZone2D: 'none',
+          act1MorwennaCleared: this.act1MorwennaClearedBeforeSubZone2D,
+          cryptCleared: this.hasClearedCryptIncursion2D,
+          willowCleared: this.hasClearedWillowIncursion2D,
+          returnX2D: 915,
+          maxBalms2D: this.maxMaidenBalms
+        },
+        imageKey: 'loading_pyre_remains',
+        chapterTitle: 'ACTO I — REGRESO AL CEMENTERIO DE OAKHAVEN',
+        storyText: '«Emerges del mausoleo oriental de San Judas de regreso a la noche de Oakhaven, portando las bendiciones ancestrales arrebatadas a la cripta y al Sauce Negro.»',
+        tipText: '«Shalem: Si aún no has derrotado a Madre Morwenna en la Gran Pira, dirígete al oeste; si ya cayó, el camino al Campanario aguarda al este.»',
+        minDurationMs: 1500
+      });
+    });
+  }
+
+  private advanceFromClearedSubZone2D(): void {
+    if (this.activeSubZone2D === 'san_jude_crypts') {
+      this.enterAct1SubZone2D('black_willow_forest');
+    } else {
+      this.returnFromSubZoneToOakhaven2D();
+    }
+  }
+
+  private setupAct1SubZoneScenario2D(subZone: 'san_jude_crypts' | 'black_willow_forest'): void {
+    this.isSubZoneCleared2D = false;
+    this.currentBoss = undefined;
+    this.emberParticles.stop();
+
+    // Place party near the western archway
+    this.playerSprite.setPosition(135, 254);
+    this.player.position = new Vector2(135, 254);
+    this.playerShadow.setPosition(135, 254);
+    this.allySprite.setPosition(96, 260);
+    this.allyChar.position = new Vector2(96, 260);
+    this.allyShadow.setPosition(96, 260);
+    this.shalemSprite.setPosition(114, 266);
+    this.shalemShadow.setPosition(114, 266);
+
+    // Western Return Marker
+    const backZone = this.add.ellipse(85, 252, 42, 14, 0x4fc3f7, 0.36).setDepth(215);
+    const backLabel = this.add.text(85, 198, '⮌ OAKHAVEN [E]', {
+      fontFamily: 'Cinzel, monospace',
+      fontSize: '7.5px',
+      color: '#bfefff',
+      backgroundColor: 'rgba(10, 18, 30, 0.86)',
+      padding: { x: 5, y: 2 }
+    }).setOrigin(0.5).setDepth(225);
+    this.scenarioProps.push(backZone, backLabel);
+
+    if (subZone === 'san_jude_crypts') {
+      const cryptBg = this.textures.exists('bg_cathedral') ? 'bg_cathedral' : 'bg_oakhaven';
+      this.bgImage.setTexture(cryptBg).setDisplaySize(WORLD_2D.WIDTH, WORLD_2D.HEIGHT).setTint(0x7d9bbd);
+      this.audio.playBgm('bgm_oakhaven_night');
+
+      const s1 = new Enemy('skeleton_crypt_1', 'Penitente de la Cripta', 'fanatic_monk', 135, 135, 20, 76, new Vector2(415, 250), 68);
+      const s2 = new Enemy('skeleton_crypt_2', 'Guardián Osario de San Jude', 'fanatic_monk', 145, 145, 21, 78, new Vector2(605, 278), 72);
+      const inq = Enemy.createHollowInquisitor('inquisitor_crypt_subboss', new Vector2(785, 258));
+      this.enemies.push(s1, s2, inq);
+
+      [s1, s2].forEach(sk => {
+        const sc = computeDepthScale2D(sk.position.y);
+        const sh = this.add.ellipse(sk.position.x, sk.position.y, 26, 7, 0x000000, 0.48).setDepth(sk.position.y - 1).setScale(sc);
+        this.enemyShadows.set(sk.id, sh);
+        const sp = this.normalizeSprite(
+          this.add.sprite(sk.position.x, sk.position.y, 'skeleton_patrol', 0),
+          64,
+          64,
+          0.5,
+          0.92
+        ).setDepth(sk.position.y).setScale(sc, sc).setFlipX(true);
+        this.playAnimSafe(sp, 'skeleton_patrol');
+        this.enemySprites.set(sk.id, sp);
+      });
+
+      const scInq = computeDepthScale2D(inq.position.y);
+      const shInq = this.add.ellipse(inq.position.x, inq.position.y, 34, 9, 0x000000, 0.52).setDepth(inq.position.y - 1).setScale(scInq);
+      this.enemyShadows.set(inq.id, shInq);
+      const inqTex = this.textures.exists('inquisitor_walk') ? 'inquisitor_walk' : 'skeleton_patrol';
+      const spInq = this.normalizeSprite(
+        this.add.sprite(inq.position.x, inq.position.y, inqTex, 0),
+        96,
+        96,
+        0.5,
+        0.958333
+      ).setDepth(inq.position.y).setScale(scInq, scInq).setFlipX(true);
+      this.playAnimSafe(spInq, inqTex);
+      this.enemySprites.set(inq.id, spInq);
+
+      this.triggerShalemBalloon(
+        'Shalem: «Las Criptas de San Judas... Cuidado con las rejas de estacas del suelo. ¡Purifica al Inquisidor Hueco para abrir el pasadizo al Sauce Negro!»',
+        5200
+      );
+    } else {
+      this.bgImage.setTexture('bg_oakhaven').setDisplaySize(WORLD_2D.WIDTH, WORLD_2D.HEIGHT).setTint(0x7ca3b8);
+      this.audio.playBgm('bgm_oakhaven_night');
+
+      const h1 = Enemy.createAshProwler('ash_willow_1', new Vector2(410, 248));
+      const h2 = Enemy.createAshProwler('ash_willow_2', new Vector2(560, 282));
+      const prowler = Enemy.createRootProwler('root_prowler_willow_subboss', new Vector2(760, 258));
+      this.enemies.push(h1, h2, prowler);
+
+      [h1, h2].forEach(hd => {
+        const sc = computeDepthScale2D(hd.position.y);
+        const sh = this.add.ellipse(hd.position.x, hd.position.y, 26, 8, 0x000000, 0.46).setDepth(hd.position.y - 1).setScale(sc);
+        this.enemyShadows.set(hd.id, sh);
+        const sp = this.normalizeSprite(
+          this.add.sprite(hd.position.x, hd.position.y, 'hound_patrol', 0),
+          64,
+          48,
+          0.5,
+          0.9
+        ).setDepth(hd.position.y).setScale(sc, sc).setFlipX(true);
+        this.playAnimSafe(sp, 'hound_patrol');
+        this.enemySprites.set(hd.id, sp);
+      });
+
+      const scPr = computeDepthScale2D(prowler.position.y);
+      const shPr = this.add.ellipse(prowler.position.x, prowler.position.y, 36, 9, 0x000000, 0.52).setDepth(prowler.position.y - 1).setScale(scPr);
+      this.enemyShadows.set(prowler.id, shPr);
+      const prowlerTex = this.textures.exists('root_prowler_patrol') ? 'root_prowler_patrol' : 'hound_patrol';
+      const spPr = this.normalizeSprite(
+        this.add.sprite(prowler.position.x, prowler.position.y, prowlerTex, 0),
+        96,
+        64,
+        0.5,
+        0.9375
+      ).setDepth(prowler.position.y).setScale(scPr, scPr).setFlipX(true);
+      this.playAnimSafe(spPr, prowlerTex);
+      this.enemySprites.set(prowler.id, spPr);
+
+      this.triggerShalemBalloon(
+        'Khaterine contempla el Gran Sauce Negro: «Aquí cayó Lyra en la Noche de la Luna Roja... Liberemos sus raíces del Acechador corrupto.»',
+        5200
+      );
+    }
+  }
+
+  private completeAct1SubZone2D(): void {
+    if (this.isSubZoneCleared2D) return;
+    this.isSubZoneCleared2D = true;
+    this.audio.playFinisherSound(true);
+    this.cameras.main.flash(360, 140, 235, 255);
+
+    if (this.activeSubZone2D === 'san_jude_crypts') {
+      if (!this.hasClearedCryptIncursion2D) {
+        this.hasClearedCryptIncursion2D = true;
+        this.player.stats.maxHealth += 15;
+        this.allyChar.stats.maxHealth += 15;
+        this.player.stats.attackPower += 2;
+        this.allyChar.stats.attackPower += 2;
+      }
+      this.player.heal(this.player.stats.maxHealth);
+      this.allyChar.heal(this.allyChar.stats.maxHealth);
+      this.maidenBalmsCount = this.maxMaidenBalms;
+      this.player.gainExperience(75);
+      this.spawnDamageNumber(this.playerSprite.x, this.playerSprite.y - 54, '✦ ¡BENDICIÓN DE SAN JUDAS (+15 HP MÁX, +2 ATQ)!', true, '#8ceeff');
+      this.triggerShalemBalloon(
+        'Shalem: «¡El Inquisidor Hueco ha sido purificado! El arco oriental conduce ahora al claro secreto del Bosque del Sauce Negro.»',
+        6000
+      );
+
+      this.exitPortalZone = this.add.ellipse(1045, 250, 50, 16, 0x5ce1e6, 0.52).setDepth(220);
+      this.exitPortalMarker = this.add.text(1045, 202, '🌿 AL BOSQUE DEL SAUCE NEGRO ▶\n[E / ENTER] o Avanza al portal', {
+        fontFamily: 'Cinzel, monospace',
+        fontSize: '8px',
+        color: '#b8fff0',
+        backgroundColor: '#0e2229',
+        padding: { x: 6, y: 4 },
+        align: 'center',
+        fontStyle: 'bold'
+      }).setOrigin(0.5).setDepth(340);
+    } else {
+      if (!this.hasClearedWillowIncursion2D) {
+        this.hasClearedWillowIncursion2D = true;
+        this.maxMaidenBalms = Math.max(4, this.maxMaidenBalms);
+        this.player.stats.maxPosture += 20;
+        this.allyChar.stats.maxPosture += 20;
+      }
+      this.maidenBalmsCount = this.maxMaidenBalms;
+      this.player.heal(this.player.stats.maxHealth);
+      this.allyChar.heal(this.allyChar.stats.maxHealth);
+      this.player.stats.restorePosture(this.player.stats.maxPosture);
+      this.player.gainExperience(90);
+      this.spawnDamageNumber(this.playerSprite.x, this.playerSprite.y - 54, '🌿 ¡DON DEL SAUCE NEGRO (+1 VIAL MÁX 4/4, +20 GUARDIA)!', true, '#98f5c4');
+      this.triggerShalemBalloon(
+        'Khaterine inclina la frente ante el Sauce: «Gracias, hermanas... Vuestra memoria nos protegerá hasta derribar el trono de Alaric.»',
+        6200
+      );
+
+      this.exitPortalZone = this.add.ellipse(1045, 250, 50, 16, 0xffd700, 0.52).setDepth(220);
+      this.exitPortalMarker = this.add.text(1045, 202, '✦ REGRESAR A OAKHAVEN ▶\n[E / ENTER] o Avanza al sendero', {
+        fontFamily: 'Cinzel, monospace',
+        fontSize: '8px',
+        color: '#ffd700',
+        backgroundColor: '#1a102b',
+        padding: { x: 6, y: 4 },
+        align: 'center',
+        fontStyle: 'bold'
+      }).setOrigin(0.5).setDepth(340);
     }
   }
 
@@ -1697,6 +2072,10 @@ export class GameScene extends Phaser.Scene {
       | 'finisher'
       | 'elowen'
       | 'cedric'
+      | 'cauldron'
+      | 'crypt_incursion'
+      | 'subzone_return'
+      | 'subzone_advance'
       | 'censer'
       | 'shalem'
       | 'ally'
@@ -1758,6 +2137,56 @@ export class GameScene extends Phaser.Scene {
         targetLabel = 'Lamento de Oakhaven (Incensario)';
         targetX = this.droppedCenserSprite.x;
         targetY = this.droppedCenserSprite.y - 35;
+      }
+    }
+
+    // 0.35. Interactive Alchemy Cauldron of Elowen (Act I surface & Scenario 6 Epilogue)
+    if ((this.currentScenario === 1 && this.activeSubZone2D === 'none') || this.currentScenario === 6) {
+      const distCauldron = Math.hypot(px - 202, py - 222);
+      if (distCauldron < 46 && distCauldron < closestDist) {
+        closestDist = distCauldron;
+        targetType = 'cauldron';
+        targetLabel = 'Caldero Alquímico de Elowen (Destilar Bálsamos)';
+        targetX = 202;
+        targetY = 178;
+      }
+    }
+
+    // 0.37. Act I Cemetery Mausoleum Descent -> Criptas de San Judas & Bosque del Sauce Negro
+    if (this.currentScenario === 1 && this.activeSubZone2D === 'none' && !this.isTutorialActive) {
+      const distCrypt = Math.hypot(px - 965, py - 226);
+      if (distCrypt < 54 && distCrypt < closestDist) {
+        closestDist = distCrypt;
+        targetType = 'crypt_incursion';
+        targetLabel = this.hasClearedWillowIncursion2D
+          ? 'Revisitar las Criptas de San Judas (Incursión Purificada)'
+          : 'Descender a las Criptas de San Judas (Incursión Canónica)';
+        targetX = 965;
+        targetY = 186;
+      }
+    }
+
+    // 0.38. Sub-Zone Western Return Arch & Eastern Progression Arch
+    if (this.activeSubZone2D !== 'none') {
+      const distBack = Math.hypot(px - 85, py - 248);
+      if (distBack < 56 && distBack < closestDist) {
+        closestDist = distBack;
+        targetType = 'subzone_return';
+        targetLabel = 'Subir al Cementerio de Oakhaven';
+        targetX = 85;
+        targetY = 198;
+      }
+      if (this.isSubZoneCleared2D && this.exitPortalZone) {
+        const distNext = Math.hypot(px - this.exitPortalZone.x, py - this.exitPortalZone.y);
+        if (distNext < 66 && distNext < closestDist) {
+          closestDist = distNext;
+          targetType = 'subzone_advance';
+          targetLabel = this.activeSubZone2D === 'san_jude_crypts'
+            ? 'Adentrarse en el Bosque del Sauce Negro'
+            : 'Regresar Victorioso a Oakhaven';
+          targetX = this.exitPortalZone.x;
+          targetY = this.exitPortalZone.y - 44;
+        }
       }
     }
 
@@ -1837,24 +2266,29 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    // 3. Check Shalem
-    const distShalem = Math.hypot(px - this.shalemSprite.x, py - this.shalemSprite.y);
-    if (distShalem < 42 && distShalem < closestDist) {
-      closestDist = distShalem;
-      targetType = 'shalem';
-      targetLabel = 'Shalem el Gato';
-      targetX = this.shalemSprite.x;
-      targetY = this.shalemSprite.y - 30;
+    // 3. Check Shalem & Ally ONLY if no world objective/NPC/prop/weapon is in range
+    // (or if Shalem's Level-Up Minigame is ready!)
+    if (!targetType || this.player.levelUp.isMinigameReady) {
+      const distShalem = Math.hypot(px - this.shalemSprite.x, py - this.shalemSprite.y);
+      if (distShalem < 42 && (!targetType || distShalem < closestDist)) {
+        closestDist = distShalem;
+        targetType = 'shalem';
+        targetLabel = this.player.levelUp.isMinigameReady ? 'Shalem el Marqués (¡Desafio Listo!)' : 'Shalem el Gato';
+        targetX = this.shalemSprite.x;
+        targetY = this.shalemSprite.y - 30;
+      }
     }
 
-    // 4. Check Ally
-    const distAlly = Math.hypot(px - this.allySprite.x, py - this.allySprite.y);
-    if (distAlly < 45 && distAlly < closestDist) {
-      closestDist = distAlly;
-      targetType = 'ally';
-      targetLabel = `${this.allyChar.name} (Compañero/a)`;
-      targetX = this.allySprite.x;
-      targetY = this.allySprite.y - 55;
+    // 4. Check Ally (only if no world objective/NPC/prop/weapon claimed [E])
+    if (!targetType) {
+      const distAlly = Math.hypot(px - this.allySprite.x, py - this.allySprite.y);
+      if (distAlly < 45 && distAlly < closestDist) {
+        closestDist = distAlly;
+        targetType = 'ally';
+        targetLabel = `${this.allyChar.name} (Compañero/a)`;
+        targetX = this.allySprite.x;
+        targetY = this.allySprite.y - 55;
+      }
     }
 
     this.activeInteractionType = targetType;
@@ -3536,7 +3970,9 @@ export class GameScene extends Phaser.Scene {
 
     const bossDeathX = this.bossSprite ? clampWorldX2D(this.bossSprite.x, 80) : 540;
     const bossDeathY = this.bossSprite ? clampWorldY2D(this.bossSprite.y) : 260;
-    const portalX = Math.min(WORLD_2D.MAX_X - 45, Math.max(bossDeathX + 140, this.playerSprite.x + 160));
+    const portalX = this.currentScenario === 1
+      ? WORLD_2D.MAX_X - 45
+      : Math.min(WORLD_2D.MAX_X - 45, Math.max(bossDeathX + 140, this.playerSprite.x + 160));
 
     if (this.currentScenario === 1) {
 
@@ -4432,7 +4868,17 @@ export class GameScene extends Phaser.Scene {
               ? 40
               : 54;
     const bx = sprite.x;
-    const by = sprite.y - headOffset;
+    let by = sprite.y - headOffset;
+
+    // Stagger floating health bars vertically when multiple enemies cluster horizontally
+    for (const other of this.enemies) {
+      if (other.id === enemy.id) break;
+      if (!other.isAlive()) continue;
+      const otherSpr = this.enemySprites.get(other.id);
+      if (otherSpr && Math.abs(otherSpr.x - bx) < 40 && Math.abs(otherSpr.y - sprite.y) < 26) {
+        by -= 11;
+      }
+    }
 
     if (!bar) {
       const bg = this.add.rectangle(bx, by, barW + 2, 8, 0x0b0612, 0.88)
@@ -4654,6 +5100,15 @@ export class GameScene extends Phaser.Scene {
       } else {
         this.targetFocusMarker.setVisible(false);
       }
+    }
+
+    if (
+      this.activeSubZone2D !== 'none' &&
+      !this.isSubZoneCleared2D &&
+      this.enemies.length > 0 &&
+      this.enemies.every(e => !e.isAlive())
+    ) {
+      this.completeAct1SubZone2D();
     }
   }
 
@@ -5343,7 +5798,44 @@ export class GameScene extends Phaser.Scene {
 
     this.spikeTraps2D = [];
 
-    if (scenarioIndex === 1) {
+    if (scenarioIndex === 1 && this.activeSubZone2D === 'san_jude_crypts') {
+      const cryptBanner = this.add.text(490, 128, '❖ CATACUMBAS DE SAN JUDAS · CÁMARA DEL INQUISIDOR HUECO ❖', {
+        fontFamily: 'Cinzel, monospace',
+        fontSize: '7.5px',
+        color: '#9eeeff',
+        backgroundColor: 'rgba(8, 16, 26, 0.85)',
+        padding: { x: 5, y: 1.5 }
+      }).setOrigin(0.5).setDepth(185);
+      this.scenarioProps.push(cryptBanner);
+
+      addProp('prop_soul_brazier', 180, 218, 32, 46, true);
+      addProp('prop_celtic_gravestone', 265, 222, 30, 46, false);
+      addProp('prop_soul_brazier', 465, 218, 32, 46, true);
+      addProp('prop_celtic_gravestone', 540, 222, 30, 46, false);
+      addProp('prop_soul_brazier', 725, 218, 32, 46, true);
+      addProp('prop_sister_altar', 925, 222, 80, 80, true);
+      addProp('prop_soul_brazier', 1010, 218, 32, 46, true);
+      addSpikeTrap2D(335, 262);
+      addSpikeTrap2D(520, 250);
+      addSpikeTrap2D(685, 268);
+    } else if (scenarioIndex === 1 && this.activeSubZone2D === 'black_willow_forest') {
+      const forestBanner = this.add.text(605, 92, '❖ CLARO SAGRADO DEL GRAN SAUCE NEGRO (MEMORIA DE LYRA) ❖', {
+        fontFamily: 'Cinzel, monospace',
+        fontSize: '7.5px',
+        color: '#b8ffd8',
+        backgroundColor: 'rgba(10, 22, 18, 0.85)',
+        padding: { x: 5, y: 1.5 }
+      }).setOrigin(0.5).setDepth(185);
+      this.scenarioProps.push(forestBanner);
+
+      addProp('prop_soul_brazier', 210, 220, 32, 46, true);
+      addProp('prop_celtic_gravestone', 330, 222, 30, 46, false);
+      addProp('prop_great_black_willow', 605, 224, 160, 160, true);
+      addProp('prop_sister_altar', 855, 224, 84, 84, true);
+      addProp('prop_dawn_white_flowers', 855, 240, 64, 32, false);
+      addProp('prop_soul_brazier', 980, 220, 32, 46, true);
+      spawnAdditiveHalo(605, 168, 175, 150, 0x7b52ff, 0.18, 0.32, 195, 1100);
+    } else if (scenarioIndex === 1) {
       // Act I: Oakhaven Panorama (bg_oakhaven.png ya ilustra Parroquia, Roble, Verja y Mausoleo al fondo)
       const hillLabel = this.add.text(335, 136, '❖ COLINA DEL VIEJO ROBLE ❖', {
         fontFamily: 'Cinzel, monospace',
@@ -5369,8 +5861,29 @@ export class GameScene extends Phaser.Scene {
       // Trampas de estacas (frame 0 inactivas por defecto) en la aproximación al cementerio/criptas
       addSpikeTrap2D(848, 266);
       addSpikeTrap2D(956, 248);
-      // Halo cian ambiental sobre el mausoleo ilustrado en el extremo derecho del panorama
+      // Halo cian ambiental + emblema de descenso en el Mausoleo de San Judas
+      spawnAdditiveHalo(965, 198, 96, 90, 0x38d9e8, 0.20, 0.34, 190, 980);
       spawnAdditiveHalo(1110, 178, 120, 105, 0x38d9e8, 0.18, 0.30, 190, 1100);
+
+      const cryptTagText = this.hasClearedWillowIncursion2D
+        ? '✓ CRIPTAS Y SAUCE NEGRO PURIFICADOS [E]'
+        : '❖ CRIPTAS DE SAN JUDAS · INCURSIÓN [E] ❖';
+      const cryptPortalLabel = this.add.text(965, 152, cryptTagText, {
+        fontFamily: 'Cinzel, monospace',
+        fontSize: '7.5px',
+        color: this.hasClearedWillowIncursion2D ? '#98f5c4' : '#8ceeff',
+        backgroundColor: 'rgba(10, 18, 28, 0.85)',
+        padding: { x: 4, y: 1.5 }
+      }).setOrigin(0.5).setDepth(210);
+
+      const cauldronLabel = this.add.text(202, 162, '⚗ CALDERO DE ELOWEN [E]', {
+        fontFamily: 'Cinzel, monospace',
+        fontSize: '7px',
+        color: '#98f5c4',
+        backgroundColor: 'rgba(10, 24, 18, 0.82)',
+        padding: { x: 4, y: 1 }
+      }).setOrigin(0.5).setDepth(210);
+      this.scenarioProps.push(cryptPortalLabel, cauldronLabel);
     } else if (scenarioIndex === 2) {
       // Act II: Granero Quemado + Celda de Sal sobre balaustrada ilustrada + Campana y Horno del Crisol
       const slabOpened = this.canonEvents2D.hasOpenedBarnSlab;
@@ -5710,7 +6223,13 @@ export class GameScene extends Phaser.Scene {
         const preferredDropIcon = resolveWeaponIconKey2D(item.weapon.id);
         const dropIconKey = this.textures.exists(preferredDropIcon) ? preferredDropIcon : 'icon_sword';
         const icon = this.add.image(0, 0, dropIconKey).setDisplaySize(22, 22);
-        const text = this.add.text(0, -18, '[E] RECOGER', {
+        let labelOffsetY = -18;
+        for (const [, existingContainer] of this.droppedWeaponSprites.entries()) {
+          if (Math.abs(existingContainer.x - dropX) < 44 && Math.abs(existingContainer.y - dropY) < 22) {
+            labelOffsetY -= 12;
+          }
+        }
+        const text = this.add.text(0, labelOffsetY, '[E] RECOGER', {
           fontFamily: 'monospace',
           fontSize: '9px',
           color: '#ffd700',
@@ -5806,10 +6325,11 @@ export class GameScene extends Phaser.Scene {
     this.weatherEmitter2D = undefined;
     this.parallaxElements2D.forEach(el => el.destroy());
     this.parallaxElements2D = [];
-    if (this.initialScenario === 1) {
+    if (this.initialScenario === 1 && this.activeSubZone2D === 'none' && !this.returnFromSubZoneX2D) {
       this.canonEvents2D.resetAll();
     }
     this.lastGuardPressTime = 0;
+    this.bgImage?.clearTint();
 
     // Clear Phase 2 & 3 dynamic 2D allies, narcotic braziers, Shalem Lion & First Dawn overlay
     this.martinSprite?.destroy();
@@ -5848,7 +6368,9 @@ export class GameScene extends Phaser.Scene {
 
     const introLines = this.dialogues.getScenarioIntro(this.currentScenario);
 
-    if (scenarioIndex === 1) {
+    if (scenarioIndex === 1 && this.activeSubZone2D !== 'none') {
+      this.setupAct1SubZoneScenario2D(this.activeSubZone2D);
+    } else if (scenarioIndex === 1) {
       // Oakhaven (4 Sub-Sectors: Atrio -> Colina del Viejo Roble -> Gran Pira -> Cementerio y Criptas)
       this.bgImage.setTexture('bg_oakhaven').setDisplaySize(WORLD_2D.WIDTH, WORLD_2D.HEIGHT);
       this.audio.playBgm('bgm_oakhaven_night');
@@ -5867,7 +6389,38 @@ export class GameScene extends Phaser.Scene {
         .setDepth(224).setFlipX(true);
       this.playAnimSafe(this.cedricSprite, 'cedric_idle');
 
-      if (this.shouldPlayOakhavenTraining) {
+      if (this.returnFromSubZoneX2D !== undefined) {
+        const rx = clampWorldX2D(this.returnFromSubZoneX2D);
+        const ry = 246;
+        this.playerSprite.setPosition(rx, ry);
+        this.player.position = new Vector2(rx, ry);
+        this.playerShadow.setPosition(rx, ry);
+        this.allySprite.setPosition(clampWorldX2D(rx - 36), 252);
+        this.allyChar.position = new Vector2(clampWorldX2D(rx - 36), 252);
+        this.allyShadow.setPosition(clampWorldX2D(rx - 36), 252);
+        this.shalemSprite.setPosition(clampWorldX2D(rx - 18), 258);
+        this.shalemShadow.setPosition(clampWorldX2D(rx - 18), 258);
+        this.returnFromSubZoneX2D = undefined;
+
+        if (this.act1MorwennaClearedBeforeSubZone2D) {
+          this.isActCleared = true;
+          const portalX = WORLD_2D.MAX_X - 45;
+          this.exitPortalZone = this.add.ellipse(portalX, 250, 48, 16, 0xb8923b, 0.55).setDepth(220);
+          this.exitPortalMarker = this.add.text(portalX, 205, '▶ AL CAMPANARIO ▶\n[E] o Avanza para partir', {
+            fontFamily: 'Cinzel, monospace',
+            fontSize: '8px',
+            color: '#ffd700',
+            backgroundColor: '#160b26',
+            padding: { x: 6, y: 4 },
+            align: 'center',
+            fontStyle: 'bold'
+          }).setOrigin(0.5).setDepth(340);
+          this.triggerShalemBalloon('Shalem: «De vuelta en el cementerio de Oakhaven con las bendiciones del Sauce. El camino al Campanario aguarda al este.»', 4500);
+        } else {
+          this.spawnAct1RealEnemies();
+          this.triggerShalemBalloon('Shalem: «De vuelta en Oakhaven... y con acero purificado. Ahora ajustemos cuentas con Madre Morwenna.»', 4500);
+        }
+      } else if (this.shouldPlayOakhavenTraining) {
         this.startOakhavenTraining();
       } else {
         this.spawnAct1RealEnemies();

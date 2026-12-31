@@ -349,8 +349,11 @@ export class CinematicScene extends Phaser.Scene {
     this.cameras.main.fade(350, 0, 0, 0);
     this.time.delayedCall(380, () => {
       if (this.actTransition === 5) {
-        // Epilogue finishes and returns to TitleScene
-        this.scene.start('TitleScene');
+        // Epilogue culminates in the dedicated illustrated FinalCreditsScene
+        this.scene.start('FinalCreditsScene', {
+          characterId: this.characterId,
+          fromTitle: false
+        });
       } else {
         // Launch loading screen into next Act!
         const configs: Record<number, { image: string; title: string; story: string; tip: string }> = {

@@ -61,8 +61,11 @@ export class HUDScene extends Phaser.Scene {
   private interactionPromptText!: Phaser.GameObjects.Text;
   private sectorCompassText!: Phaser.GameObjects.Text;
 
-  // Cinematic Finisher Flash
+  // Cinematic Finisher Flash (Subtle Edge Tint + Widescreen Letterbox Ribbon)
   private cinematicOverlay!: Phaser.GameObjects.Rectangle;
+  private cinematicTopBar!: Phaser.GameObjects.Rectangle;
+  private cinematicBottomBar!: Phaser.GameObjects.Rectangle;
+  private cinematicRibbonBg!: Phaser.GameObjects.Rectangle;
   private cinematicText!: Phaser.GameObjects.Text;
 
   constructor() {
@@ -405,15 +408,20 @@ export class HUDScene extends Phaser.Scene {
     }).setOrigin(0.5).setDepth(49);
 
     // ---------------------------------------------------------
-    // 6. CINEMATIC FINISHER OVERLAY
+    // 6. CINEMATIC FINISHER OVERLAY (Unobstructed Center View!)
     // ---------------------------------------------------------
-    this.cinematicOverlay = this.add.rectangle(320, 180, 640, 360, 0xffffff, 0).setDepth(100);
-    this.cinematicText = this.add.text(320, 180, '', {
+    this.cinematicOverlay = this.add.rectangle(320, 180, 640, 360, 0xffd27d, 0).setDepth(100);
+    this.cinematicTopBar = this.add.rectangle(320, 10, 640, 20, 0x05020a, 0).setDepth(100.5);
+    this.cinematicBottomBar = this.add.rectangle(320, 350, 640, 20, 0x05020a, 0).setDepth(100.5);
+    this.cinematicRibbonBg = this.add.rectangle(320, 56, 250, 22, 0x160613, 0)
+      .setStrokeStyle(1.2, 0xffd700, 0)
+      .setDepth(100.8);
+    this.cinematicText = this.add.text(320, 56, '', {
       fontFamily: 'Cinzel, Georgia, serif',
-      fontSize: '24px',
-      color: '#ff1744',
-      stroke: '#000000',
-      strokeThickness: 4,
+      fontSize: '13.5px',
+      color: '#ffd700',
+      stroke: '#2b040e',
+      strokeThickness: 3,
       fontStyle: 'bold'
     }).setOrigin(0.5).setDepth(101).setVisible(false);
 
@@ -629,14 +637,26 @@ export class HUDScene extends Phaser.Scene {
   }
 
   private triggerCinematicFinisherEffect(): void {
-    this.cinematicText.setText('¡REMATE CINEMÁTICO!');
-    this.cinematicText.setVisible(true);
-    this.cinematicOverlay.setAlpha(0.65);
-    this.cameras.main.shake(350, 0.02);
+    this.cinematicText.setText('✦ ¡REMATE CINEMÁTICO! ✦').setAlpha(1).setVisible(true);
+    this.cinematicOverlay.setAlpha(0.16);
+    this.cinematicTopBar.setAlpha(0.86);
+    this.cinematicBottomBar.setAlpha(0.86);
+    this.cinematicRibbonBg.setAlpha(0.9).setStrokeStyle(1.2, 0xffd700, 0.95);
+    this.cameras.main.shake(260, 0.014);
 
-    this.time.delayedCall(450, () => {
+    this.tweens.add({
+      targets: this.cinematicOverlay,
+      alpha: 0,
+      duration: 240,
+      ease: 'Quad.easeOut'
+    });
+
+    this.time.delayedCall(460, () => {
       if (!this.cinematicOverlay?.active) return;
       this.cinematicOverlay.setAlpha(0);
+      this.cinematicTopBar.setAlpha(0);
+      this.cinematicBottomBar.setAlpha(0);
+      this.cinematicRibbonBg.setAlpha(0).setStrokeStyle(1.2, 0xffd700, 0);
       this.cinematicText.setVisible(false);
     });
   }

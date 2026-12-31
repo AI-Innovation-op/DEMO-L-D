@@ -10,6 +10,7 @@ import { MenuModalScene } from './presentation/scenes/MenuModalScene';
 import { InventoryScene } from './presentation/scenes/InventoryScene';
 import { CharacterDialogueScene } from './presentation/scenes/CharacterDialogueScene';
 import { CinematicScene } from './presentation/scenes/CinematicScene';
+import { FinalCreditsScene } from './presentation/scenes/FinalCreditsScene';
 import { Oakhaven3DExperience } from './presentation/three/Oakhaven3DExperience';
 import {
   HD_CANVAS_HEIGHT,
@@ -181,7 +182,8 @@ const config: Phaser.Types.Core.GameConfig = {
     MenuModalScene,
     InventoryScene,
     CharacterDialogueScene,
-    CinematicScene
+    CinematicScene,
+    FinalCreditsScene
   ]
 };
 

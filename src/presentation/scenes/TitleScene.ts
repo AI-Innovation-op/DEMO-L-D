@@ -255,7 +255,8 @@ export class TitleScene extends Phaser.Scene {
       2: 'II · Campanario',
       3: 'III · Gran Puente',
       4: 'IV · Londinium',
-      5: 'V · Catedral Invertida'
+      5: 'V · Catedral Invertida',
+      6: 'Epílogo · Primer Amanecer'
     };
     const continueLabel = hasSave
       ? `Continuar · ${actNames[checkpoint!.scenarioIndex] || 'Acto ' + checkpoint!.scenarioIndex}`
@@ -657,15 +658,15 @@ export class TitleScene extends Phaser.Scene {
     dimBg.on('pointerdown', (p: Phaser.Input.Pointer) => p.event.stopPropagation());
 
     // Window frame
-    const frameW = 540;
-    const frameH = 296;
+    const frameW = 568;
+    const frameH = 324;
     const winBg = this.add.rectangle(0, 0, frameW, frameH, 0x090614, 0.98)
       .setStrokeStyle(2, 0xd4af37);
 
     const winInner = this.add.rectangle(0, 0, frameW - 8, frameH - 8)
       .setStrokeStyle(1, 0x472e5a);
 
-    const title = this.add.text(0, -126, '✦ CÓDICE DE COMBATE, MANDOS Y CONTROLES ✦', {
+    const title = this.add.text(0, -138, '✦ CÓDICE DE COMBATE, MANDOS Y CONTROLES ✦', {
       fontFamily: 'Cinzel, Georgia, serif',
       fontSize: '11.5px',
       color: '#ffd700',
@@ -674,39 +675,39 @@ export class TitleScene extends Phaser.Scene {
       fontStyle: 'bold'
     }).setOrigin(0.5);
 
-    const sub = this.add.text(0, -110, 'Domina a Thomas y Khaterine en la lucha por Albion contra la oscuridad', {
+    const sub = this.add.text(0, -122, 'Domina a Thomas y Khaterine en la lucha por Albion contra la oscuridad', {
       fontFamily: 'serif',
       fontSize: '8.5px',
       color: '#c5b4db',
       fontStyle: 'italic'
     }).setOrigin(0.5);
 
-    const dividerTop = this.add.rectangle(0, -98, frameW - 32, 1, 0x735591);
+    const dividerTop = this.add.rectangle(0, -110, frameW - 32, 1, 0x735591);
 
     // IMPORTANT: Add backgrounds and header FIRST so they stay behind all text!
     this.activeModalContainer.add([dimBg, winBg, winInner, title, sub, dividerTop]);
 
-    // Columna 1: Combate & Movimiento 2.5D (X = -250)
-    const col1X = -250;
-    const headerCol1 = this.add.text(col1X, -90, '⚔ MOVIMIENTO Y COMBATE 2.5D', {
+    // Columna 1: Combate & Movimiento 2.5D (X = -264)
+    const col1X = -264;
+    const headerCol1 = this.add.text(col1X, -101, '⚔ MOVIMIENTO Y COMBATE 2.5D', {
       fontFamily: 'Cinzel, Georgia, serif',
-      fontSize: '9px',
+      fontSize: '8.5px',
       color: '#ffd700',
       fontStyle: 'bold'
     });
     this.activeModalContainer.add(headerCol1);
 
     const col1Items = [
-      { key: '[W, A, S, D] / Flechas', desc: 'Movimiento fluido en 8 direcciones y profundidad 2.5D en el escenario.' },
-      { key: '[J]', desc: 'Ataque Ligero: Combo rápido de espada o proyectiles de magia rúnica.' },
-      { key: '[K]', desc: 'Ataque Pesado: Quiebra posturas enemigas y absorbe su guardia.' },
-      { key: '[L]', desc: 'Guardia táctica: Reduce un 80% del daño a costa de tu barra azul.' },
-      { key: '[ESPACIO]', desc: 'Esquivar rodando: Otorga invulnerabilidad temporal y reposicionamiento.' },
-      { key: '[T / Q]', desc: 'Lanzar arma: Aturde enemigos a distancia; luego lucha a puñetazos.' }
+      { key: '[W, A, S, D] / Flechas', desc: 'Movimiento fluido en 8 direcciones y profundidad 2.5D.' },
+      { key: '[J]', desc: 'Ataque Ligero: Combo rápido de espada o flechas del Sauce.' },
+      { key: '[K]', desc: 'Ataque Pesado: Quiebra escudos y absorbe postura enemiga.' },
+      { key: '[L]', desc: 'Guardia / Parry: Bloquea un 80% o desvía en el instante justo.' },
+      { key: '[ESPACIO]', desc: 'Esquivar: Otorga invulnerabilidad y esquiva perfecta.' },
+      { key: '[T / Q] · [H]', desc: 'Lanzar arma o Eco [T] · Beber Bálsamo de la Doncella [H].' }
     ];
 
     col1Items.forEach((item, idx) => {
-      const y = -72 + idx * 25;
+      const y = -83 + idx * 28;
       const keyText = this.add.text(col1X, y, item.key, {
         fontFamily: 'monospace',
         fontSize: '8px',
@@ -715,34 +716,34 @@ export class TitleScene extends Phaser.Scene {
       });
       const descText = this.add.text(col1X, y + 10, item.desc, {
         fontFamily: 'sans-serif',
-        fontSize: '7.5px',
+        fontSize: '7.2px',
         color: '#d5c7e8',
-        wordWrap: { width: 235 }
+        wordWrap: { width: 252 }
       });
       this.activeModalContainer?.add([keyText, descText]);
     });
 
-    // Columna 2: Táctica, Arsenal y Magia (X = +15)
-    const col2X = 15;
-    const headerCol2 = this.add.text(col2X, -90, '📜 TÁCTICA, DIÁLOGOS Y ARSENAL', {
+    // Columna 2: Táctica, Arsenal y Magia (X = +14)
+    const col2X = 14;
+    const headerCol2 = this.add.text(col2X, -101, '📜 TÁCTICA, DIÁLOGOS Y ARSENAL', {
       fontFamily: 'Cinzel, Georgia, serif',
-      fontSize: '9px',
+      fontSize: '8.5px',
       color: '#ffd700',
       fontStyle: 'bold'
     });
     this.activeModalContainer.add(headerCol2);
 
     const col2Items = [
-      { key: '[TAB]', desc: 'Alternar al instante el héroe activo entre Thomas y Khaterine.' },
-      { key: '[E]', desc: 'Interactuar: Habla con Elowen o Cedric, y recoge armas caídas o reliquias.' },
-      { key: '[I]', desc: 'Inventario de Reliquias: Ver arsenal, tablillas proféticas y mejoras.' },
-      { key: '[C]', desc: 'Diálogo de grupo: Consulta las impresiones tácticas de Khaterine y Shalem.' },
-      { key: '[M]', desc: 'Minijuegos de Shalem: Desafíos del gato persa para regenerar maná.' },
-      { key: '[P] / [ESC]', desc: 'Pausar la partida para contemplar el códice o ajustar sonido.' }
+      { key: '[TAB] · [R]', desc: 'Alternar Thomas ↔ Khaterine [TAB] · Cambiar flecha [R].' },
+      { key: '[E]', desc: 'Interactuar: NPCs, Caldero Alquímico, Criptas y reliquias.' },
+      { key: '[I]', desc: 'Inventario Canónico: Equipar las 6 armas, flechas y tablillas.' },
+      { key: '[C]', desc: 'Diálogo de grupo: Consulta táctica con Khaterine y Shalem.' },
+      { key: '[M]', desc: 'Minijuegos de Shalem: Acertijos del Marqués al subir nivel.' },
+      { key: '[P] / [ESC]', desc: 'Pausar la partida para abrir el códice o ajustar sonido.' }
     ];
 
     col2Items.forEach((item, idx) => {
-      const y = -72 + idx * 25;
+      const y = -83 + idx * 28;
       const keyText = this.add.text(col2X, y, item.key, {
         fontFamily: 'monospace',
         fontSize: '8px',
@@ -751,45 +752,52 @@ export class TitleScene extends Phaser.Scene {
       });
       const descText = this.add.text(col2X, y + 10, item.desc, {
         fontFamily: 'sans-serif',
-        fontSize: '7.5px',
+        fontSize: '7.2px',
         color: '#d5c7e8',
-        wordWrap: { width: 235 }
+        wordWrap: { width: 252 }
       });
       this.activeModalContainer?.add([keyText, descText]);
     });
 
     // Separador central vertical
-    const colSeparator = this.add.rectangle(0, 5, 1, 160, 0x3d2754);
+    const colSeparator = this.add.rectangle(0, 2, 1, 174, 0x3d2754);
     this.activeModalContainer.add(colSeparator);
 
     // Cuadro de consejo de Shalem al fondo
-    const tipBg = this.add.rectangle(0, 92, frameW - 32, 22, 0x140e21, 0.92)
+    const tipBg = this.add.rectangle(0, 104, frameW - 32, 22, 0x140e21, 0.92)
       .setStrokeStyle(1, 0x5a3e75);
-    const tipText = this.add.text(0, 92, '💡 CONSEJO DE SHALEM: La barra azul de Guardia se regenera sola tras 2s sin recibir golpes.', {
+    const tipText = this.add.text(0, 104, '💡 CONSEJO DE SHALEM: La barra azul de Guardia se regenera sola tras 2s sin recibir golpes.', {
       fontFamily: 'sans-serif',
-      fontSize: '8px',
+      fontSize: '7.8px',
       color: '#98f5c4',
       fontStyle: 'italic'
     }).setOrigin(0.5);
     this.activeModalContainer.add([tipBg, tipText]);
 
-    // Botón para volver
-    const closeBtn = this.add.text(0, 126, '[ VOLVER AL MENÚ ]', {
+    // Botón para volver (con rectángulo interactivo amplio)
+    const closeBtnBg = this.add.rectangle(0, 138, 176, 22, 0x1b1226, 0.96)
+      .setStrokeStyle(1, 0x6c4c8c)
+      .setInteractive({ useHandCursor: true });
+    const closeBtn = this.add.text(0, 138, '[ VOLVER AL MENÚ ]', {
       fontFamily: 'monospace',
       fontSize: '9px',
-      color: '#bba8d4',
-      backgroundColor: '#1b1226',
-      padding: { x: 10, y: 4 }
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+      color: '#bba8d4'
+    }).setOrigin(0.5);
 
-    closeBtn.on('pointerover', () => closeBtn.setColor('#ffd700'));
-    closeBtn.on('pointerout', () => closeBtn.setColor('#bba8d4'));
-    closeBtn.on('pointerdown', (p: Phaser.Input.Pointer) => {
+    closeBtnBg.on('pointerover', () => {
+      closeBtnBg.setFillStyle(0x311d4a, 0.98).setStrokeStyle(1.5, 0xffd700);
+      closeBtn.setColor('#ffd700');
+    });
+    closeBtnBg.on('pointerout', () => {
+      closeBtnBg.setFillStyle(0x1b1226, 0.96).setStrokeStyle(1, 0x6c4c8c);
+      closeBtn.setColor('#bba8d4');
+    });
+    closeBtnBg.on('pointerdown', (p: Phaser.Input.Pointer) => {
       p.event.stopPropagation();
       this.closeModal();
     });
 
-    this.activeModalContainer.add(closeBtn);
+    this.activeModalContainer.add([closeBtnBg, closeBtn]);
   }
 
   // ==========================================
@@ -803,15 +811,15 @@ export class TitleScene extends Phaser.Scene {
     const dimBg = this.add.rectangle(0, 0, 640, 360, 0x040208, 0.85).setInteractive();
     dimBg.on('pointerdown', (p: Phaser.Input.Pointer) => p.event.stopPropagation());
 
-    const frameW = 440;
-    const frameH = 240;
+    const frameW = 468;
+    const frameH = 280;
     const winBg = this.add.rectangle(0, 0, frameW, frameH, 0x0c0817, 0.98)
       .setStrokeStyle(2, 0xd4af37);
 
     const winInner = this.add.rectangle(0, 0, frameW - 8, frameH - 8)
       .setStrokeStyle(1, 0x472e5a);
 
-    const title = this.add.text(0, -92, '✦ THE LIGHT IN THE DARKNESS ✦', {
+    const title = this.add.text(0, -114, '✦ THE LIGHT IN THE DARKNESS ✦', {
       fontFamily: 'Cinzel, Georgia, serif',
       fontSize: '12px',
       color: '#ffd700',
@@ -820,48 +828,86 @@ export class TitleScene extends Phaser.Scene {
       fontStyle: 'bold'
     }).setOrigin(0.5);
 
-    const dividerTop = this.add.rectangle(0, -78, frameW - 40, 1, 0x735591);
+    const dividerTop = this.add.rectangle(0, -98, frameW - 40, 1, 0x735591);
 
     // IMPORTANT: Add backgrounds and header FIRST so they stay behind all text!
     this.activeModalContainer.add([dimBg, winBg, winInner, title, dividerTop]);
 
     const creditsLines = [
-      'Dirección Creativa, Concepto & Sprites Originales: Kevin',
+      'Dirección Creativa, Novela & Arte Original: Kevin',
       'Arquitectura de Software: Domain-Driven Design (DDD)',
-      'Motor de Renderizado: Phaser 3 + TypeScript + Vite',
-      'Música & Efectos de Sonido: Sintetizador Procedural Web Audio',
-      '',
+      'Motores HD-2D: Phaser 3.90 (2D) + Three.js (3D)',
+      'Música & Sonido: Composición Original + Síntesis WebAudio',
       '«Solo la Oscuridad que elija amar será la única Luz en las Tinieblas»'
     ];
 
     creditsLines.forEach((line, idx) => {
-      const isQuote = idx === 5;
-      const t = this.add.text(0, -50 + idx * 22, line, {
+      const isQuote = idx === 4;
+      const yPos = isQuote ? 22 : (-74 + idx * 21);
+      const t = this.add.text(0, yPos, line, {
         fontFamily: isQuote ? 'Cinzel, Georgia, serif' : 'sans-serif',
-        fontSize: isQuote ? '9.5px' : '8.5px',
+        fontSize: isQuote ? '9px' : '8.5px',
         color: isQuote ? '#ffd700' : '#d2c5e3',
         fontStyle: isQuote ? 'italic' : 'normal',
-        align: 'center'
+        align: 'center',
+        wordWrap: { width: frameW - 36 }
       }).setOrigin(0.5);
       this.activeModalContainer?.add(t);
     });
 
-    const closeBtn = this.add.text(0, 92, '[ VOLVER AL MENÚ ]', {
+    const fullCreditsBg = this.add.rectangle(0, 68, 366, 24, 0x2a1842, 0.98)
+      .setStrokeStyle(1.4, 0xd4af37)
+      .setInteractive({ useHandCursor: true });
+    const fullCreditsBtn = this.add.text(0, 68, '🌅 VER SECUENCIA ILUSTRADA DE CRÉDITOS FINALES ▶', {
+      fontFamily: 'Cinzel, monospace',
+      fontSize: '8px',
+      color: '#ffd700',
+      fontStyle: 'bold'
+    }).setOrigin(0.5);
+
+    fullCreditsBg.on('pointerover', () => {
+      fullCreditsBg.setFillStyle(0x3c225e, 1).setStrokeStyle(1.6, 0xffe680);
+      fullCreditsBtn.setColor('#ffffff');
+    });
+    fullCreditsBg.on('pointerout', () => {
+      fullCreditsBg.setFillStyle(0x2a1842, 0.98).setStrokeStyle(1.4, 0xd4af37);
+      fullCreditsBtn.setColor('#ffd700');
+    });
+    fullCreditsBg.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      p.event.stopPropagation();
+      this.audio.playSfx('menu_select');
+      this.cameras.main.fade(300, 0, 0, 0);
+      this.time.delayedCall(320, () => {
+        this.scene.start('FinalCreditsScene', {
+          characterId: this.selectedCharacter,
+          fromTitle: true
+        });
+      });
+    });
+
+    const closeBtnBg = this.add.rectangle(0, 108, 170, 22, 0x1b1226, 0.96)
+      .setStrokeStyle(1, 0x6c4c8c)
+      .setInteractive({ useHandCursor: true });
+    const closeBtn = this.add.text(0, 108, '[ VOLVER AL MENÚ ]', {
       fontFamily: 'monospace',
       fontSize: '9px',
-      color: '#bba8d4',
-      backgroundColor: '#1b1226',
-      padding: { x: 10, y: 4 }
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+      color: '#bba8d4'
+    }).setOrigin(0.5);
 
-    closeBtn.on('pointerover', () => closeBtn.setColor('#ffd700'));
-    closeBtn.on('pointerout', () => closeBtn.setColor('#bba8d4'));
-    closeBtn.on('pointerdown', (p: Phaser.Input.Pointer) => {
+    closeBtnBg.on('pointerover', () => {
+      closeBtnBg.setFillStyle(0x311d4a, 0.98).setStrokeStyle(1.5, 0xffd700);
+      closeBtn.setColor('#ffd700');
+    });
+    closeBtnBg.on('pointerout', () => {
+      closeBtnBg.setFillStyle(0x1b1226, 0.96).setStrokeStyle(1, 0x6c4c8c);
+      closeBtn.setColor('#bba8d4');
+    });
+    closeBtnBg.on('pointerdown', (p: Phaser.Input.Pointer) => {
       p.event.stopPropagation();
       this.closeModal();
     });
 
-    this.activeModalContainer.add(closeBtn);
+    this.activeModalContainer.add([fullCreditsBg, fullCreditsBtn, closeBtnBg, closeBtn]);
   }
 
   private closeModal(): void {
@@ -893,13 +939,13 @@ export class TitleScene extends Phaser.Scene {
     dimBg.on('pointerdown', (p: Phaser.Input.Pointer) => p.event.stopPropagation());
 
     const frameW = 500;
-    const frameH = 310;
+    const frameH = 330;
     const winBg = this.add.rectangle(0, 0, frameW, frameH, 0x0c0817, 0.98)
       .setStrokeStyle(2, 0xd4af37);
     const winInner = this.add.rectangle(0, 0, frameW - 8, frameH - 8)
       .setStrokeStyle(1, 0x5a3e75);
 
-    const title = this.add.text(0, -132, '✦ ELEGIR ESCENARIO PARA CONTINUAR ✦', {
+    const title = this.add.text(0, -142, '✦ ELEGIR ESCENARIO PARA CONTINUAR ✦', {
       fontFamily: 'Cinzel, Georgia, serif',
       fontSize: '12px',
       color: '#ffd700',
@@ -909,11 +955,11 @@ export class TitleScene extends Phaser.Scene {
     let activeCharId: CharacterId = (checkpoint && checkpoint.characterId === 'khaterine') ? 'khaterine' : 'thomas';
 
     // Character Switcher Pill
-    const charPillBg = this.add.rectangle(0, -108, 320, 20, 0x1d132b)
+    const charPillBg = this.add.rectangle(0, -119, 320, 19, 0x1d132b)
       .setStrokeStyle(1, 0x7e5999)
       .setInteractive({ useHandCursor: true });
 
-    const charPillText = this.add.text(0, -108, `LÍDER INICIAL: [ ${activeCharId.toUpperCase()} ] · Clic para alternar`, {
+    const charPillText = this.add.text(0, -119, `LÍDER INICIAL: [ ${activeCharId.toUpperCase()} ] · Clic para alternar`, {
       fontFamily: 'monospace',
       fontSize: '8.5px',
       color: '#ffd700',
@@ -968,15 +1014,21 @@ export class TitleScene extends Phaser.Scene {
         act: 5,
         tag: 'ACTO V',
         name: 'LA CATEDRAL INVERTIDA — EL ABISMO',
-        sub: 'Caps XVIII–XX · Forja de Alba Gris, Juicio de Astaroth y Primer Amanecer'
+        sub: 'Caps XVIII–XX · Forja de Alba Gris, Dilema Moral y Juicio de Astaroth'
+      },
+      {
+        act: 6,
+        tag: 'EPÍLOGO',
+        name: 'OAKHAVEN — EL PRIMER AMANECER',
+        sub: 'Cap. XX Final Canónico · Las 16 Flores del Alba, Vigilia y Arco Dorado'
       }
     ];
 
-    const startY = -78;
-    const rowH = 34;
+    const startY = -89;
+    const rowH = 29;
 
     scenarios.forEach((s, idx) => {
-      const cy = startY + idx * (rowH + 4);
+      const cy = startY + idx * (rowH + 3.5);
       const isCheckpoint = !!(checkpoint && checkpoint.scenarioIndex === s.act);
 
       const rowBg = this.add.rectangle(0, cy, 460, rowH, isCheckpoint ? 0x2e1a42 : 0x160f24)
@@ -1055,7 +1107,7 @@ export class TitleScene extends Phaser.Scene {
     });
 
     // Close button
-    const closeBtn = this.add.text(0, 130, '[ VOLVER AL MENÚ ]', {
+    const closeBtn = this.add.text(0, 142, '[ VOLVER AL MENÚ ]', {
       fontFamily: 'monospace',
       fontSize: '9.5px',
       color: '#bba8d4',
@@ -1094,7 +1146,7 @@ export class TitleScene extends Phaser.Scene {
         tip: '«Shalem: Habla con Elowen [E] para recibir su bendición y con el Padre Cedric para obtener el Rosario de Madera.»'
       },
       2: {
-        image: 'loading_concept_art',
+        image: 'loading_belltower_crucible',
         title: 'ACTO II — EL CAMPANARIO Y EL GRANERO DEL SUR',
         story: '«Retomarás la gesta en el Campanario. Elowen resiste el tormento de la sal gruesa en lo alto de la torre. El Colmillo del Sauce Negro aguarda bajo la losa del granero.»',
         tip: '«Shalem: Elowen te entregará su pájaro de madera [E] con el mensaje que guiará la fuga hacia el norte.»'
@@ -1112,10 +1164,16 @@ export class TitleScene extends Phaser.Scene {
         tip: '«Shalem: Busca a Elowen en las mazmorras [E] antes de enfrentar al falso rey. ¡Su bendición te dará fuerzas!»'
       },
       5: {
-        image: 'loading_shalem_wall',
+        image: 'loading_inverted_cathedral',
         title: 'ACTO V — LA CATEDRAL INVERTIDA: EL SOL DEL ABISMO',
-        story: '«Retomarás la batalla en la Catedral Invertida. Elowen ha sacrificado su Gota de Luz Divina para forjar Alba Gris. El demonio primordial Astaroth te espera.»',
+        story: '«Retomarás la batalla en la Catedral Invertida. Elowen ofrece su Gota de Luz Divina para forjar Alba Gris. El demonio primordial Astaroth te espera.»',
         tip: '«Shalem: Habla con Elowen [E] antes del combate final. Su bendición despierta la Onda Sagrada en Alba Gris.»'
+      },
+      6: {
+        image: 'loading_first_dawn_oakhaven',
+        title: 'EPÍLOGO — OAKHAVEN: EL PRIMER AMANECER',
+        story: '«Por primera vez en dieciocho inviernos, la luz cálida del amanecer baña las colinas de Oakhaven. Las dieciséis flores blancas florecen junto al Viejo Roble.»',
+        tip: '«Shalem: Conversa con Elowen, Cedric y tus compañeros [E], y cruza el Arco Dorado al este para ver los Créditos Finales.»'
       }
     };
     return configs[scenarioIndex] || configs[1];
