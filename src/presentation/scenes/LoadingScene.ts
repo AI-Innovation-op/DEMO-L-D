@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { WebAudioSoundAdapter } from '../../infrastructure/audio/WebAudioSoundAdapter';
+import { resolvePublicAssetUrl } from '../../infrastructure/assets/AssetPathResolver';
 import { configureHDSceneCamera } from '../ui/CrispTextPipeline';
 
 export interface LoadingSceneConfig {
@@ -83,7 +84,7 @@ export class LoadingScene extends Phaser.Scene {
     ];
     for (const [key, url] of loadingArtList) {
       if (!this.textures.exists(key)) {
-        this.load.image(key, url);
+        this.load.image(key, resolvePublicAssetUrl(url));
       }
     }
   }

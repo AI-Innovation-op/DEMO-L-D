@@ -104,8 +104,17 @@ describe('Bloque 4 — Guardado Cruzado 2D ↔ 3D y Empaquetado Portable Release
     expect(viteCfg).toContain("base: process.env.VITE_BASE_PATH || './'");
 
     expect(fs.existsSync(path.join(ROOT, 'public/favicon.svg'))).toBe(true);
+    expect(fs.existsSync(path.join(ROOT, 'public/.nojekyll'))).toBe(true);
     expect(fs.existsSync(path.join(ROOT, 'scripts/package-itch-release.ps1'))).toBe(true);
     expect(fs.existsSync(path.join(ROOT, '.github/workflows/deploy-pages.yml'))).toBe(true);
     expect(fs.existsSync(path.join(ROOT, 'docs/GUIA_DE_LANZAMIENTO_Y_EMPAQUETADO.md'))).toBe(true);
+
+    const loadingSrc = fs.readFileSync(path.join(ROOT, 'src/presentation/scenes/LoadingScene.ts'), 'utf8');
+    expect(loadingSrc).toContain('this.load.image(key, resolvePublicAssetUrl(url))');
+
+    const expSrc = fs.readFileSync(path.join(ROOT, 'src/presentation/three/Oakhaven3DExperience.ts'), 'utf8');
+    expect(expSrc).toContain('resolvePublicAssetUrl(iconMap[item.id])');
+    expect(expSrc).toContain('resolvePublicAssetUrl(skillIconMap[skill.id])');
+    expect(expSrc).toContain('resolvePublicAssetUrl(concept.url)');
   });
 });

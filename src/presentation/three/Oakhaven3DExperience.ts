@@ -14569,7 +14569,7 @@ export class Oakhaven3DExperience {
         };
 
         if (iconMap[item.id]) {
-          iconEl.innerHTML = `<img src="${iconMap[item.id]}" style="width: 20px; height: 20px; image-rendering: pixelated; vertical-align: middle; border-radius: 2px;" alt="${item.name}" />`;
+          iconEl.innerHTML = `<img src="${resolvePublicAssetUrl(iconMap[item.id])}" style="width: 20px; height: 20px; image-rendering: pixelated; vertical-align: middle; border-radius: 2px;" alt="${item.name}" />`;
         } else {
           iconEl.innerText = item.icon;
           iconEl.style.fontSize = '14px';
@@ -14732,7 +14732,7 @@ export class Oakhaven3DExperience {
       };
 
       if (skillIconMap[skill.id]) {
-        title.innerHTML = `<img src="${skillIconMap[skill.id]}" style="width: 16px; height: 16px; image-rendering: pixelated; border-radius: 2px;" alt="${skill.name}" /> <span>${skill.name}</span>`;
+        title.innerHTML = `<img src="${resolvePublicAssetUrl(skillIconMap[skill.id])}" style="width: 16px; height: 16px; image-rendering: pixelated; border-radius: 2px;" alt="${skill.name}" /> <span>${skill.name}</span>`;
       } else {
         title.innerText = `${skill.icon} ${skill.name}`;
       }
@@ -16710,7 +16710,7 @@ export class Oakhaven3DExperience {
         gap: 4px;
       `;
       card.innerHTML = `
-        <img src="${concept.url}" alt="${concept.title}" style="width: 100%; height: 105px; object-fit: contain; background: #0d0914; border-radius: 3px; border: 1px solid #4a2c66;" />
+        <img src="${resolvePublicAssetUrl(concept.url)}" alt="${concept.title}" style="width: 100%; height: 105px; object-fit: contain; background: #0d0914; border-radius: 3px; border: 1px solid #4a2c66;" />
         <div style="font-size: 7.5px; font-weight: bold; color: #ffd700; text-align: center;">${concept.title}</div>
       `;
       grid.appendChild(card);

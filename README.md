@@ -3,6 +3,10 @@
 > **Edición Completa Dual HD-2D & 3D Action-Adventure** ambientada en un medievo anglosajón teocentrista oscuro.
 > Desarrollado con **Phaser 3 (2.5D Crisp HD) + Three.js (3D HD-2D Gótico) + Web Audio API Híbrida + TypeScript + Vite** bajo principios rigurosos de **Domain-Driven Design (DDD)**.
 
+🌐 **Jugar Ahora en el Navegador (GitHub Pages):**
+* ⚔️ **[Edición 2.5D Pixel-Art + Selector Dual](https://ai-innovation-op.github.io/DEMO-L-D/)**
+* 🏰 **[Entrada Directa Modo 3D HD-2D](https://ai-innovation-op.github.io/DEMO-L-D/#3d)**
+
 ---
 
 > [!IMPORTANT]

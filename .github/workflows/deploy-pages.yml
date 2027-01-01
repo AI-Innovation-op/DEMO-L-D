@@ -33,11 +33,15 @@ jobs:
       - name: Run full Vitest suite
         run: npm test
 
-      - name: Build portable web bundle
-        run: npm run build
+      - name: Build GitHub Pages web bundle (/DEMO-L-D/)
+        env:
+          VITE_BASE_PATH: /DEMO-L-D/
+        run: npm run build:gh-pages
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
+        with:
+          enablement: true
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
