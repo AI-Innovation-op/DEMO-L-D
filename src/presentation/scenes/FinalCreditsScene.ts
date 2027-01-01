@@ -480,9 +480,10 @@ export class FinalCreditsScene extends Phaser.Scene {
         ]
       },
       {
-        heading: 'SONIDO Y AMBIENTACIÓN MUSICAL',
+        heading: 'BANDA SONORA ORIGINAL Y AMBIENTACIÓN',
         lines: [
-          'Composición Original de Kevin & Paisajes Sonoros WebAudio',
+          'Tema Principal: «Epic Walk on the Albion» — Composición Original de Kevin',
+          'Motor de Audio Híbrido (OST Real + Paisajes Sonoros WebAudio de 4 Canales)',
           'Efectos Acústicos de Acero, Fuego Sagrado, Campanas y Brisa del Alba'
         ]
       },
@@ -556,10 +557,10 @@ export class FinalCreditsScene extends Phaser.Scene {
       outerStroke: 0x9e7b36
     });
 
-    this.add.text(30, 340, '[←/→] Elenco  ·  [↑/↓ o Rueda] Créditos  ·  [ESPACIO] Pausar giro', {
+    this.add.text(30, 340, '♪ Epic Walk on the Albion — Kevin  ·  [←/→] Elenco  ·  [↑/↓] Créditos', {
       fontFamily: 'monospace',
-      fontSize: '7.5px',
-      color: '#c7b6e0'
+      fontSize: '7.2px',
+      color: '#ffe494'
     }).setOrigin(0, 0.5).setDepth(12);
 
     const returnBtnBg = this.add.rectangle(505, 340, 212, 18, 0x2c1845, 0.98)

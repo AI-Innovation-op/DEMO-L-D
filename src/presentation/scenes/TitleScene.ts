@@ -62,6 +62,10 @@ export class TitleScene extends Phaser.Scene {
       frequency: 300
     }).setDepth(2);
 
+    // 1.5 Original Soundtrack Auto-Play & Now-Playing Pill ("Epic Walk on the Albion" — Kevin)
+    this.audio.playBgm('bgm_oakhaven_dawn');
+    this.createNowPlayingPill();
+
     // 2. Initial Start Prompt Button (Visible until player clicks or presses Enter/Space)
     this.startPromptContainer = this.add.container(495, 275).setDepth(15);
 
@@ -564,36 +568,88 @@ export class TitleScene extends Phaser.Scene {
     return card;
   }
 
+  private createNowPlayingPill(): void {
+    const info = this.audio.getNowPlayingInfo();
+    const isMuted = this.audio.getIsMuted();
+    const pillBg = this.add.rectangle(136, 342, 248, 20, 0x0b0716, 0.9)
+      .setStrokeStyle(1, 0xb8923b)
+      .setDepth(25)
+      .setInteractive({ useHandCursor: true });
+
+    const formatLabel = (muted: boolean): string =>
+      muted
+        ? `🔇 OST Silenciada · ${info.title}`
+        : `♪ ${info.title} — ${info.composer}`;
+
+    const pillText = this.add.text(136, 342, formatLabel(isMuted), {
+      fontFamily: 'Cinzel, monospace',
+      fontSize: '7.5px',
+      color: isMuted ? '#ff9999' : '#ffe494',
+      fontStyle: 'bold'
+    }).setOrigin(0.5).setDepth(26);
+
+    pillBg.on('pointerover', () => {
+      pillBg.setFillStyle(0x211338, 0.96).setStrokeStyle(1.3, 0xffd700);
+    });
+    pillBg.on('pointerout', () => {
+      pillBg.setFillStyle(0x0b0716, 0.9).setStrokeStyle(1, 0xb8923b);
+    });
+    pillBg.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      p.event.stopPropagation();
+      const mutedNow = this.audio.toggleMute();
+      pillText.setText(formatLabel(mutedNow)).setColor(mutedNow ? '#ff9999' : '#ffe494');
+    });
+  }
+
   // ==========================================
-  // MODAL 2: OPCIONES
+  // MODAL 2: OPCIONES & MEZCLADOR DE AUDIO HÍBRIDO
   // ==========================================
   private showOptionsModal(): void {
     this.closeModal();
 
     this.activeModalContainer = this.add.container(320, 180).setDepth(50);
 
-    const dimBg = this.add.rectangle(0, 0, 640, 360, 0x040208, 0.8).setInteractive();
+    const dimBg = this.add.rectangle(0, 0, 640, 360, 0x040208, 0.84).setInteractive();
     dimBg.on('pointerdown', (p: Phaser.Input.Pointer) => p.event.stopPropagation());
 
-    const winBg = this.add.rectangle(0, 0, 380, 220, 0x0c0817, 0.97)
+    const frameW = 446;
+    const frameH = 296;
+    const winBg = this.add.rectangle(0, 0, frameW, frameH, 0x0c0817, 0.98)
       .setStrokeStyle(2, 0xd4af37);
+    const winInner = this.add.rectangle(0, 0, frameW - 8, frameH - 8)
+      .setStrokeStyle(1, 0x472e5a);
 
-    const title = this.add.text(0, -82, '✦ OPCIONES DEL REINO ✦', {
+    const title = this.add.text(0, -124, '✦ OPCIONES & MEZCLADOR DE AUDIO ✦', {
       fontFamily: 'Cinzel, Georgia, serif',
-      fontSize: '12px',
+      fontSize: '11.5px',
       color: '#ffd700',
       fontStyle: 'bold'
     }).setOrigin(0.5);
 
+    const nowInfo = this.audio.getNowPlayingInfo();
+    const ostSubtitle = this.add.text(
+      0,
+      -106,
+      `♪ BSO Activa: «${nowInfo.title}» — ${nowInfo.composer}`,
+      {
+        fontFamily: 'serif',
+        fontSize: '8.5px',
+        color: '#ffe8a3',
+        fontStyle: 'italic'
+      }
+    ).setOrigin(0.5);
+
+    this.activeModalContainer.add([dimBg, winBg, winInner, title, ostSubtitle]);
+
     // Audio Mute Toggle
     const isMuted = this.audio.getIsMuted();
-    const audioBtn = this.add.rectangle(0, -32, 280, 30, 0x181126, 0.94)
-      .setStrokeStyle(1.5, 0x6e4b8a)
+    const audioBtn = this.add.rectangle(-96, -78, 184, 24, 0x181126, 0.95)
+      .setStrokeStyle(1.3, 0x6e4b8a)
       .setInteractive({ useHandCursor: true });
 
-    const audioTxt = this.add.text(0, -32, isMuted ? 'SONIDO: [ 🔇 SILENCIADO ]' : 'SONIDO: [ 🔊 ACTIVADO ]', {
+    const audioTxt = this.add.text(-96, -78, isMuted ? 'SONIDO: [ 🔇 SILENCIADO ]' : 'SONIDO: [ 🔊 ACTIVADO ]', {
       fontFamily: 'monospace',
-      fontSize: '10px',
+      fontSize: '8.5px',
       color: isMuted ? '#ff7777' : '#aaffaa',
       fontStyle: 'bold'
     }).setOrigin(0.5);
@@ -606,14 +662,15 @@ export class TitleScene extends Phaser.Scene {
     });
 
     // Fullscreen Toggle
-    const fsBtn = this.add.rectangle(0, 16, 280, 30, 0x181126, 0.94)
-      .setStrokeStyle(1.5, 0x6e4b8a)
+    const fsBtn = this.add.rectangle(96, -78, 184, 24, 0x181126, 0.95)
+      .setStrokeStyle(1.3, 0x6e4b8a)
       .setInteractive({ useHandCursor: true });
 
-    const fsTxt = this.add.text(0, 16, 'PANTALLA COMPLETA: [ ALTERNAR ]', {
+    const fsTxt = this.add.text(96, -78, 'PANTALLA COMPLETA [ALTERNAR]', {
       fontFamily: 'monospace',
-      fontSize: '10px',
-      color: '#ffd700'
+      fontSize: '8px',
+      color: '#ffd700',
+      fontStyle: 'bold'
     }).setOrigin(0.5);
 
     fsBtn.on('pointerdown', (p: Phaser.Input.Pointer) => {
@@ -625,23 +682,135 @@ export class TitleScene extends Phaser.Scene {
       }
     });
 
-    // Close button
-    const closeBtn = this.add.text(0, 75, '[ VOLVER AL MENÚ ]', {
-      fontFamily: 'monospace',
-      fontSize: '9.5px',
-      color: '#bba8d4',
-      backgroundColor: '#1b1226',
-      padding: { x: 8, y: 4 }
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    this.activeModalContainer.add([audioBtn, audioTxt, fsBtn, fsTxt]);
 
-    closeBtn.on('pointerover', () => closeBtn.setColor('#ffd700'));
-    closeBtn.on('pointerout', () => closeBtn.setColor('#bba8d4'));
-    closeBtn.on('pointerdown', (p: Phaser.Input.Pointer) => {
+    // 4 Independent Mixer Channels: Master / Música (OST) / Efectos (SFX) / Ambiente
+    const channels: Array<{
+      label: string;
+      color: number;
+      get: () => number;
+      set: (v: number) => number;
+      previewSfx?: boolean;
+    }> = [
+      {
+        label: '🔊 MAESTRO',
+        color: 0xd4af37,
+        get: () => this.audio.getMasterVolume(),
+        set: v => this.audio.setMasterVolume(v)
+      },
+      {
+        label: '♪ MÚSICA (OST)',
+        color: 0xe6b85c,
+        get: () => this.audio.getMusicVolume(),
+        set: v => this.audio.setMusicVolume(v)
+      },
+      {
+        label: '⚔ EFECTOS (SFX)',
+        color: 0x9b6bff,
+        get: () => this.audio.getSfxVolume(),
+        set: v => this.audio.setSfxVolume(v),
+        previewSfx: true
+      },
+      {
+        label: '🌫 AMBIENTE',
+        color: 0x5cc4d6,
+        get: () => this.audio.getAmbientVolume(),
+        set: v => this.audio.setAmbientVolume(v)
+      }
+    ];
+
+    channels.forEach((ch, idx) => {
+      const cy = -36 + idx * 34;
+      const rowBg = this.add.rectangle(0, cy, 386, 26, 0x150e24, 0.94)
+        .setStrokeStyle(1, 0x45305e);
+
+      const lbl = this.add.text(-180, cy, ch.label, {
+        fontFamily: 'Cinzel, monospace',
+        fontSize: '8px',
+        color: '#ebe0fa',
+        fontStyle: 'bold'
+      }).setOrigin(0, 0.5);
+
+      const barW = 148;
+      const barX = -22;
+      const barBg = this.add.rectangle(barX, cy, barW, 8, 0x090512, 0.98)
+        .setOrigin(0, 0.5)
+        .setStrokeStyle(1, 0x5a407a);
+      const barFill = this.add.rectangle(barX + 1, cy, Math.max(2, (barW - 2) * ch.get()), 6, ch.color, 0.95)
+        .setOrigin(0, 0.5);
+
+      const pctText = this.add.text(182, cy, `${Math.round(ch.get() * 100)}%`, {
+        fontFamily: 'monospace',
+        fontSize: '8px',
+        color: '#ffd700',
+        fontStyle: 'bold'
+      }).setOrigin(1, 0.5);
+
+      const syncChannel = (nextVal: number) => {
+        const applied = ch.set(Math.round(nextVal * 10) / 10);
+        barFill.setSize(Math.max(1, (barW - 2) * applied), 6);
+        pctText.setText(`${Math.round(applied * 100)}%`);
+        if (ch.previewSfx) {
+          this.audio.playSfx('menu_select');
+        }
+      };
+
+      const minusBtn = this.add.rectangle(-42, cy, 20, 18, 0x26183b, 0.96)
+        .setStrokeStyle(1, 0x7a599e)
+        .setInteractive({ useHandCursor: true });
+      const minusTxt = this.add.text(-42, cy, '−', {
+        fontFamily: 'monospace',
+        fontSize: '10px',
+        color: '#ffd700',
+        fontStyle: 'bold'
+      }).setOrigin(0.5);
+
+      const plusBtn = this.add.rectangle(142, cy, 20, 18, 0x26183b, 0.96)
+        .setStrokeStyle(1, 0x7a599e)
+        .setInteractive({ useHandCursor: true });
+      const plusTxt = this.add.text(142, cy, '+', {
+        fontFamily: 'monospace',
+        fontSize: '10px',
+        color: '#ffd700',
+        fontStyle: 'bold'
+      }).setOrigin(0.5);
+
+      minusBtn.on('pointerdown', (p: Phaser.Input.Pointer) => {
+        p.event.stopPropagation();
+        syncChannel(ch.get() - 0.1);
+      });
+      plusBtn.on('pointerdown', (p: Phaser.Input.Pointer) => {
+        p.event.stopPropagation();
+        syncChannel(ch.get() + 0.1);
+      });
+
+      this.activeModalContainer?.add([rowBg, lbl, barBg, barFill, pctText, minusBtn, minusTxt, plusBtn, plusTxt]);
+    });
+
+    // Close button (generous interactive rectangle)
+    const closeBtnBg = this.add.rectangle(0, 118, 176, 24, 0x1b1226, 0.96)
+      .setStrokeStyle(1.2, 0x6c4c8c)
+      .setInteractive({ useHandCursor: true });
+    const closeBtn = this.add.text(0, 118, '[ VOLVER AL MENÚ ]', {
+      fontFamily: 'monospace',
+      fontSize: '9px',
+      color: '#bba8d4'
+    }).setOrigin(0.5);
+
+    closeBtnBg.on('pointerover', () => {
+      closeBtnBg.setFillStyle(0x311d4a, 0.98).setStrokeStyle(1.5, 0xffd700);
+      closeBtn.setColor('#ffd700');
+    });
+    closeBtnBg.on('pointerout', () => {
+      closeBtnBg.setFillStyle(0x1b1226, 0.96).setStrokeStyle(1.2, 0x6c4c8c);
+      closeBtn.setColor('#bba8d4');
+    });
+    closeBtnBg.on('pointerdown', (p: Phaser.Input.Pointer) => {
       p.event.stopPropagation();
       this.closeModal();
     });
 
-    this.activeModalContainer.add([dimBg, winBg, title, audioBtn, audioTxt, fsBtn, fsTxt, closeBtn]);
+    this.activeModalContainer.add([closeBtnBg, closeBtn]);
   }
 
   // ==========================================
@@ -835,9 +1004,9 @@ export class TitleScene extends Phaser.Scene {
 
     const creditsLines = [
       'Dirección Creativa, Novela & Arte Original: Kevin',
-      'Arquitectura de Software: Domain-Driven Design (DDD)',
-      'Motores HD-2D: Phaser 3.90 (2D) + Three.js (3D)',
-      'Música & Sonido: Composición Original + Síntesis WebAudio',
+      'Tema Principal Original: «Epic Walk on the Albion» — Kevin',
+      'Motores HD-2D: Phaser 3.90 (2D) + Three.js (3D) · DDD',
+      'Audio Híbrido: BSO Original + Paisajes Sonoros WebAudio',
       '«Solo la Oscuridad que elija amar será la única Luz en las Tinieblas»'
     ];
 

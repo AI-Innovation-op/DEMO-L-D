@@ -1386,7 +1386,7 @@ export class GameScene extends Phaser.Scene {
     if (subZone === 'san_jude_crypts') {
       const cryptBg = this.textures.exists('bg_cathedral') ? 'bg_cathedral' : 'bg_oakhaven';
       this.bgImage.setTexture(cryptBg).setDisplaySize(WORLD_2D.WIDTH, WORLD_2D.HEIGHT).setTint(0x7d9bbd);
-      this.audio.playBgm('bgm_oakhaven_night');
+      this.audio.playBgm('bgm_crypts_san_jude');
 
       const s1 = new Enemy('skeleton_crypt_1', 'Penitente de la Cripta', 'fanatic_monk', 135, 135, 20, 76, new Vector2(415, 250), 68);
       const s2 = new Enemy('skeleton_crypt_2', 'Guardián Osario de San Jude', 'fanatic_monk', 145, 145, 21, 78, new Vector2(605, 278), 72);
@@ -1428,7 +1428,7 @@ export class GameScene extends Phaser.Scene {
       );
     } else {
       this.bgImage.setTexture('bg_oakhaven').setDisplaySize(WORLD_2D.WIDTH, WORLD_2D.HEIGHT).setTint(0x7ca3b8);
-      this.audio.playBgm('bgm_oakhaven_night');
+      this.audio.playBgm('bgm_black_willow');
 
       const h1 = Enemy.createAshProwler('ash_willow_1', new Vector2(410, 248));
       const h2 = Enemy.createAshProwler('ash_willow_2', new Vector2(560, 282));

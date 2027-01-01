@@ -6306,6 +6306,30 @@ export class Oakhaven3DExperience {
     if (volSlider) volSlider.value = String(curVol);
     if (volLabel) volLabel.innerText = `${curVol}%`;
 
+    const musSlider = this.pauseModalEl.querySelector('#p3d-music-slider') as HTMLInputElement | null;
+    const musLabel = this.pauseModalEl.querySelector('#p3d-music-val') as HTMLSpanElement | null;
+    const curMus = Math.round(this.audio.getMusicVolume() * 100);
+    if (musSlider) musSlider.value = String(curMus);
+    if (musLabel) musLabel.innerText = `${curMus}%`;
+
+    const sfxSlider = this.pauseModalEl.querySelector('#p3d-sfx-slider') as HTMLInputElement | null;
+    const sfxLabel = this.pauseModalEl.querySelector('#p3d-sfx-val') as HTMLSpanElement | null;
+    const curSfx = Math.round(this.audio.getSfxVolume() * 100);
+    if (sfxSlider) sfxSlider.value = String(curSfx);
+    if (sfxLabel) sfxLabel.innerText = `${curSfx}%`;
+
+    const ambSlider = this.pauseModalEl.querySelector('#p3d-ambient-slider') as HTMLInputElement | null;
+    const ambLabel = this.pauseModalEl.querySelector('#p3d-ambient-val') as HTMLSpanElement | null;
+    const curAmb = Math.round(this.audio.getAmbientVolume() * 100);
+    if (ambSlider) ambSlider.value = String(curAmb);
+    if (ambLabel) ambLabel.innerText = `${curAmb}%`;
+
+    const nowPlayingEl = this.pauseModalEl.querySelector('#p3d-now-playing') as HTMLDivElement | null;
+    if (nowPlayingEl) {
+      const np = this.audio.getNowPlayingInfo();
+      nowPlayingEl.innerText = `♪ Ahora suena: «${np.title}» — ${np.composer}${np.isRealAudio ? ' (BSO Real)' : ''}`;
+    }
+
     const sensSlider = this.pauseModalEl.querySelector('#p3d-camsens-slider') as HTMLInputElement | null;
     const sensLabel = this.pauseModalEl.querySelector('#p3d-camsens-val') as HTMLSpanElement | null;
     if (sensSlider) sensSlider.value = String(Math.round(this.cameraSensitivity * 100));
@@ -7608,20 +7632,40 @@ export class Oakhaven3DExperience {
 
         <!-- Pane 1: Controls & Real-Time Settings -->
         <div id="p3d-pause-pane-controls">
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; background: rgba(24, 15, 38, 0.78); border: 1px solid #4d356b; border-radius: 4px; padding: 7px 10px; margin-bottom: 8px;">
+          <div id="p3d-now-playing" style="background: rgba(34, 21, 52, 0.88); border: 1px solid #9e7b36; border-radius: 4px; padding: 4px 8px; margin-bottom: 6px; font-family: monospace; font-size: 7.1px; color: #ffe494; text-align: center;">
+            ♪ Ahora suena: «Epic Walk on the Albion» — Kevin (BSO Real)
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 7px 10px; background: rgba(24, 15, 38, 0.78); border: 1px solid #4d356b; border-radius: 4px; padding: 7px 10px; margin-bottom: 8px;">
             <div>
-              <div style="display:flex; justify-content:space-between; font-family:monospace; font-size:7.2px; color:#ffd700; margin-bottom:3px;">
+              <div style="display:flex; justify-content:space-between; font-family:monospace; font-size:7px; color:#ffd700; margin-bottom:2px;">
                 <span>🔊 VOLUMEN MAESTRO</span>
                 <span id="p3d-volume-val">85%</span>
               </div>
               <input id="p3d-volume-slider" type="range" min="0" max="100" value="85" style="width:100%; accent-color:#d4af37; cursor:pointer;" />
             </div>
             <div>
-              <div style="display:flex; justify-content:space-between; font-family:monospace; font-size:7.2px; color:#99ddff; margin-bottom:3px;">
-                <span>🎥 SENSIBILIDAD RATÓN</span>
-                <span id="p3d-camsens-val">1.0x</span>
+              <div style="display:flex; justify-content:space-between; font-family:monospace; font-size:7px; color:#ffe082; margin-bottom:2px;">
+                <span>♪ MÚSICA (OST)</span>
+                <span id="p3d-music-val">80%</span>
               </div>
-              <input id="p3d-camsens-slider" type="range" min="50" max="200" value="100" style="width:100%; accent-color:#66ccff; cursor:pointer;" />
+              <input id="p3d-music-slider" type="range" min="0" max="100" value="80" style="width:100%; accent-color:#e6b85c; cursor:pointer;" />
+            </div>
+            <div>
+              <div style="display:flex; justify-content:space-between; font-family:monospace; font-size:7px; color:#d2bfff; margin-bottom:2px;">
+                <span>⚔ EFECTOS (SFX)</span>
+                <span id="p3d-sfx-val">90%</span>
+              </div>
+              <input id="p3d-sfx-slider" type="range" min="0" max="100" value="90" style="width:100%; accent-color:#9b6bff; cursor:pointer;" />
+            </div>
+            <div>
+              <div style="display:flex; justify-content:space-between; font-family:monospace; font-size:7px; color:#99ddff; margin-bottom:2px;">
+                <span>🌫 AMBIENTE · 🎥 CÁMARA</span>
+                <span><span id="p3d-ambient-val">55%</span> · <span id="p3d-camsens-val">1.0x</span></span>
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px;">
+                <input id="p3d-ambient-slider" type="range" min="0" max="100" value="55" style="width:100%; accent-color:#5cc4d6; cursor:pointer;" />
+                <input id="p3d-camsens-slider" type="range" min="50" max="200" value="100" style="width:100%; accent-color:#66ccff; cursor:pointer;" />
+              </div>
             </div>
           </div>
 
@@ -7828,6 +7872,33 @@ export class Oakhaven3DExperience {
         const pct = parseInt(volSlider.value, 10);
         this.audio.setMasterVolume(pct / 100);
         if (volVal) volVal.innerText = `${pct}%`;
+      });
+    }
+    const musSlider = this.uiOverlay.querySelector('#p3d-music-slider') as HTMLInputElement | null;
+    const musVal = this.uiOverlay.querySelector('#p3d-music-val') as HTMLSpanElement | null;
+    if (musSlider) {
+      musSlider.addEventListener('input', () => {
+        const pct = parseInt(musSlider.value, 10);
+        this.audio.setMusicVolume(pct / 100);
+        if (musVal) musVal.innerText = `${pct}%`;
+      });
+    }
+    const sfxSlider = this.uiOverlay.querySelector('#p3d-sfx-slider') as HTMLInputElement | null;
+    const sfxVal = this.uiOverlay.querySelector('#p3d-sfx-val') as HTMLSpanElement | null;
+    if (sfxSlider) {
+      sfxSlider.addEventListener('input', () => {
+        const pct = parseInt(sfxSlider.value, 10);
+        this.audio.setSfxVolume(pct / 100);
+        if (sfxVal) sfxVal.innerText = `${pct}%`;
+      });
+    }
+    const ambSlider = this.uiOverlay.querySelector('#p3d-ambient-slider') as HTMLInputElement | null;
+    const ambVal = this.uiOverlay.querySelector('#p3d-ambient-val') as HTMLSpanElement | null;
+    if (ambSlider) {
+      ambSlider.addEventListener('input', () => {
+        const pct = parseInt(ambSlider.value, 10);
+        this.audio.setAmbientVolume(pct / 100);
+        if (ambVal) ambVal.innerText = `${pct}%`;
       });
     }
     const sensSlider = this.uiOverlay.querySelector('#p3d-camsens-slider') as HTMLInputElement | null;

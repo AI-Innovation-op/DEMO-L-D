@@ -657,16 +657,16 @@ export class MenuModalScene extends Phaser.Scene {
       this.contentContainer.add([keyPill, keyLabel, descLabel]);
     });
 
-    // Audio Mute Quick Toggle & 3D Prototype buttons side by side at y = 92 (aligned under left and right columns)
+    // Audio Mute Quick Toggle, Inline Music/SFX Volume Mixer & 3D Prototype buttons at y = 92
     const audioAdapter = WebAudioSoundAdapter.getInstance();
     const isMuted = audioAdapter.getIsMuted();
-    const muteTogglePill = this.add.rectangle(-135, 92, 255, 20, isMuted ? 0x551a1a : 0x1f3d24)
+    const muteTogglePill = this.add.rectangle(-182, 92, 162, 20, isMuted ? 0x551a1a : 0x1f3d24)
       .setStrokeStyle(1, isMuted ? 0xff7777 : 0x77ff77)
       .setInteractive({ useHandCursor: true });
 
-    const muteToggleText = this.add.text(-135, 92, isMuted ? '🔇 AUDIO: SILENCIADO (Clic para activar)' : '🔊 AUDIO: ACTIVADO (Clic para silenciar)', {
+    const muteToggleText = this.add.text(-182, 92, isMuted ? '🔇 SILENCIADO' : '🔊 SONIDO: ON', {
       fontFamily: 'monospace',
-      fontSize: '8px',
+      fontSize: '7.5px',
       color: '#ffffff',
       fontStyle: 'bold'
     }).setOrigin(0.5);
@@ -675,16 +675,76 @@ export class MenuModalScene extends Phaser.Scene {
       const mutedNow = audioAdapter.toggleMute();
       muteTogglePill.setFillStyle(mutedNow ? 0x551a1a : 0x1f3d24);
       muteTogglePill.setStrokeStyle(1, mutedNow ? 0xff7777 : 0x77ff77);
-      muteToggleText.setText(mutedNow ? '🔇 AUDIO: SILENCIADO (Clic para activar)' : '🔊 AUDIO: ACTIVADO (Clic para silenciar)');
+      muteToggleText.setText(mutedNow ? '🔇 SILENCIADO' : '🔊 SONIDO: ON');
     });
 
-    const proto3dBtn = this.add.rectangle(135, 92, 255, 20, 0x1a243d)
+    // Inline OST Music Volume adjuster
+    const musBg = this.add.rectangle(-42, 92, 108, 20, 0x1b122b).setStrokeStyle(1, 0x7a599e);
+    const musLbl = this.add.text(-42, 92, `♪ ${Math.round(audioAdapter.getMusicVolume() * 100)}%`, {
+      fontFamily: 'monospace',
+      fontSize: '7.5px',
+      color: '#ffd700',
+      fontStyle: 'bold'
+    }).setOrigin(0.5);
+    const musDec = this.add.text(-84, 92, '−', {
+      fontFamily: 'monospace',
+      fontSize: '10px',
+      color: '#ffe494',
+      fontStyle: 'bold'
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    const musInc = this.add.text(0, 92, '+', {
+      fontFamily: 'monospace',
+      fontSize: '10px',
+      color: '#ffe494',
+      fontStyle: 'bold'
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    musDec.on('pointerdown', () => {
+      const v = audioAdapter.setMusicVolume(Math.round((audioAdapter.getMusicVolume() - 0.1) * 10) / 10);
+      musLbl.setText(`♪ ${Math.round(v * 100)}%`);
+    });
+    musInc.on('pointerdown', () => {
+      const v = audioAdapter.setMusicVolume(Math.round((audioAdapter.getMusicVolume() + 0.1) * 10) / 10);
+      musLbl.setText(`♪ ${Math.round(v * 100)}%`);
+    });
+
+    // Inline SFX Volume adjuster
+    const sfxBg = this.add.rectangle(74, 92, 108, 20, 0x1b122b).setStrokeStyle(1, 0x7a599e);
+    const sfxLbl = this.add.text(74, 92, `⚔ ${Math.round(audioAdapter.getSfxVolume() * 100)}%`, {
+      fontFamily: 'monospace',
+      fontSize: '7.5px',
+      color: '#d2bfff',
+      fontStyle: 'bold'
+    }).setOrigin(0.5);
+    const sfxDec = this.add.text(32, 92, '−', {
+      fontFamily: 'monospace',
+      fontSize: '10px',
+      color: '#e5d4ff',
+      fontStyle: 'bold'
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    const sfxInc = this.add.text(116, 92, '+', {
+      fontFamily: 'monospace',
+      fontSize: '10px',
+      color: '#e5d4ff',
+      fontStyle: 'bold'
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    sfxDec.on('pointerdown', () => {
+      const v = audioAdapter.setSfxVolume(Math.round((audioAdapter.getSfxVolume() - 0.1) * 10) / 10);
+      sfxLbl.setText(`⚔ ${Math.round(v * 100)}%`);
+      audioAdapter.playSfx('menu_select');
+    });
+    sfxInc.on('pointerdown', () => {
+      const v = audioAdapter.setSfxVolume(Math.round((audioAdapter.getSfxVolume() + 0.1) * 10) / 10);
+      sfxLbl.setText(`⚔ ${Math.round(v * 100)}%`);
+      audioAdapter.playSfx('menu_select');
+    });
+
+    const proto3dBtn = this.add.rectangle(198, 92, 130, 20, 0x1a243d)
       .setStrokeStyle(1, 0x5599ff)
       .setInteractive({ useHandCursor: true });
 
-    const proto3dText = this.add.text(135, 92, '🏛️ PROBAR PROTOTIPO 3D (OAKHAVEN)', {
+    const proto3dText = this.add.text(198, 92, '🏛️ MODO 3D', {
       fontFamily: 'Cinzel, monospace',
-      fontSize: '8px',
+      fontSize: '7.5px',
       color: '#99ddff',
       fontStyle: 'bold'
     }).setOrigin(0.5);
@@ -694,7 +754,12 @@ export class MenuModalScene extends Phaser.Scene {
       (window as unknown as { launch3DPrototype?: () => void }).launch3DPrototype?.();
     });
 
-    this.contentContainer.add([muteTogglePill, muteToggleText, proto3dBtn, proto3dText]);
+    this.contentContainer.add([
+      muteTogglePill, muteToggleText,
+      musBg, musLbl, musDec, musInc,
+      sfxBg, sfxLbl, sfxDec, sfxInc,
+      proto3dBtn, proto3dText
+    ]);
   }
 
   private returnToMainMenu(): void {

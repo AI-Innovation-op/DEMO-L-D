@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { WebAudioSoundAdapter } from '../../src/infrastructure/audio/WebAudioSoundAdapter';
 import {
@@ -6,6 +8,10 @@ import {
   resolveSoundscapeSpec,
   DynamicAudioSnapshot3D
 } from '../../src/domain/audio/ActSoundscapeCatalog';
+import {
+  EPIC_WALK_ON_THE_ALBION,
+  resolveRealMusicTrack
+} from '../../src/domain/audio/RealMusicCatalog';
 
 function makeAudioSnapshot(overrides: Partial<DynamicAudioSnapshot3D> = {}): DynamicAudioSnapshot3D {
   return {
@@ -120,5 +126,52 @@ describe('WebAudioSoundAdapter - Procedural Audio Synthesis', () => {
     expect(audio.setMasterVolume(1.8)).toBe(1);
     expect(audio.setMasterVolume(-0.4)).toBe(0);
     expect(audio.setMasterVolume(0.85)).toBeCloseTo(0.85, 2);
+  });
+
+  it('supports independent Music, SFX, and Ambient channels with clamping', () => {
+    expect(audio.setMusicVolume(0.7)).toBeCloseTo(0.7, 2);
+    expect(audio.getMusicVolume()).toBeCloseTo(0.7, 2);
+    expect(audio.setMusicVolume(2.0)).toBe(1);
+    expect(audio.setMusicVolume(-1)).toBe(0);
+    expect(audio.setMusicVolume(0.8)).toBeCloseTo(0.8, 2);
+
+    expect(audio.setSfxVolume(0.65)).toBeCloseTo(0.65, 2);
+    expect(audio.getSfxVolume()).toBeCloseTo(0.65, 2);
+    expect(audio.setSfxVolume(1.5)).toBe(1);
+    expect(audio.setSfxVolume(-0.5)).toBe(0);
+    expect(audio.setSfxVolume(0.9)).toBeCloseTo(0.9, 2);
+
+    expect(audio.setAmbientVolume(0.45)).toBeCloseTo(0.45, 2);
+    expect(audio.getAmbientVolume()).toBeCloseTo(0.45, 2);
+    expect(audio.setAmbientVolume(1.4)).toBe(1);
+    expect(audio.setAmbientVolume(-0.2)).toBe(0);
+    expect(audio.setAmbientVolume(0.55)).toBeCloseTo(0.55, 2);
+  });
+
+  it('ships valid MP3 stream for Kevin original composition "Epic Walk on the Albion" and reports hybrid NowPlaying metadata', () => {
+    const mp3Path = path.resolve(__dirname, '../../public/assets/audio/epic_walk_on_the_albion.mp3');
+    expect(fs.existsSync(mp3Path)).toBe(true);
+    const buf = fs.readFileSync(mp3Path);
+    expect(buf.length).toBeGreaterThan(1_000_000);
+    // Clean MPEG-1 Layer III frame sync header (0xFF 0xFB)
+    expect(buf[0]).toBe(0xff);
+    expect(buf[1] & 0xe0).toBe(0xe0);
+
+    expect(resolveRealMusicTrack('epic_walk_on_the_albion', 'bgm_oakhaven_dawn')?.id).toBe(EPIC_WALK_ON_THE_ALBION.id);
+    expect(resolveRealMusicTrack('bgm_oakhaven_dawn', 'bgm_oakhaven_dawn')?.url).toBe('/assets/audio/epic_walk_on_the_albion.mp3');
+    expect(resolveRealMusicTrack('bgm_first_dawn_epilogue', 'bgm_first_dawn_epilogue')?.composer).toBe('Kevin');
+    expect(resolveRealMusicTrack('bgm_boss_final_eclipse', 'bgm_boss_final_eclipse')).toBeNull();
+
+    audio.playBgm('bgm_oakhaven_dawn');
+    const npReal = audio.getNowPlayingInfo();
+    expect(npReal.isRealAudio).toBe(true);
+    expect(npReal.title).toBe('Epic Walk on the Albion');
+    expect(npReal.composer).toBe('Kevin');
+    expect(npReal.assetUrl).toBe('/assets/audio/epic_walk_on_the_albion.mp3');
+
+    audio.playBgm('bgm_boss_inquisition');
+    const npSynth = audio.getNowPlayingInfo();
+    expect(npSynth.isRealAudio).toBe(false);
+    expect(npSynth.trackId).toBe('bgm_boss_inquisition');
   });
 });

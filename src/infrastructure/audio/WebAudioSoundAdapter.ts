@@ -3,11 +3,18 @@ import {
   ActSoundscapeSpec,
   resolveSoundscapeSpec
 } from '../../domain/audio/ActSoundscapeCatalog';
+import {
+  NowPlayingAudioInfo,
+  RealMusicTrackSpec,
+  resolveRealMusicTrack
+} from '../../domain/audio/RealMusicCatalog';
 
 /**
- * Procedural WebAudio sound & adaptive dark-gothic soundscape generator
- * with full Mute / Unmute capability, smooth BGM crossfades, LFO-modulated
- * atmospheric noise beds (wind, forge, hearth, abyss) and dynamic boss themes.
+ * Hybrid WebAudio Sound & Adaptive Dark-Gothic Soundtrack Engine:
+ * - Plays real recorded OST files (.mp3 / .ogg) via WebAudio AudioBufferSourceNode with
+ *   gapless looping, smooth crossfades, seamless track continuity across connected scenes,
+ *   and zero-error fallback to procedural gothic WebAudio soundscapes.
+ * - Independent Master / Music / SFX / Ambient gain buses persisted in localStorage.
  */
 export class WebAudioSoundAdapter implements IAudioPort {
   private static instance: WebAudioSoundAdapter;
@@ -18,28 +25,71 @@ export class WebAudioSoundAdapter implements IAudioPort {
   private droneOscs: OscillatorNode[] = [];
   private ambientSources: AudioScheduledSourceNode[] = [];
   private bgmMasterGain: GainNode | null = null;
+  private bgmAmbientGain: GainNode | null = null;
+
+  // Hybrid Real Audio Track State
+  private activeRealSource: AudioBufferSourceNode | null = null;
+  private activeRealGain: GainNode | null = null;
+  private activeRealTrackUrl: string | null = null;
+  private decodedBufferCache: Map<string, AudioBuffer> = new Map();
+  private pendingBufferLoads: Map<string, Promise<AudioBuffer | null>> = new Map();
+  private bgmSessionToken: number = 0;
+  private autoUnlockInstalled: boolean = false;
+
+  // 4-Channel Mixer Buses (Master -> Music / SFX / Ambient)
   private masterOutputGain: GainNode | null = null;
+  private musicBusGain: GainNode | null = null;
+  private sfxBusGain: GainNode | null = null;
+  private ambientBusGain: GainNode | null = null;
   private pinkNoiseBuffer: AudioBuffer | null = null;
+
   private isMuted: boolean = false;
   private masterVolume: number = 0.85;
+  private musicVolume: number = 0.80;
+  private sfxVolume: number = 0.90;
+  private ambientVolume: number = 0.55;
   private isBgmPlaying: boolean = false;
   private lastTrackKey: string = 'bgm_oakhaven_dawn';
+  private nowPlayingInfo: NowPlayingAudioInfo;
+  private nowPlayingListeners: Set<(info: NowPlayingAudioInfo) => void> = new Set();
 
   constructor() {
-    // Restore mute & volume preferences from localStorage if available
+    const initialSpec = resolveSoundscapeSpec(this.lastTrackKey);
+    const initialReal = resolveRealMusicTrack(this.lastTrackKey, initialSpec.id);
+    this.nowPlayingInfo = initialReal
+      ? {
+          trackId: initialSpec.id,
+          title: initialReal.title,
+          composer: initialReal.composer,
+          isRealAudio: true,
+          assetUrl: initialReal.url
+        }
+      : {
+          trackId: initialSpec.id,
+          title: initialSpec.displayLabel,
+          composer: 'Sintetizador Gótico WebAudio',
+          isRealAudio: false
+        };
+
+    // Restore mute & 4-channel mixer preferences from localStorage if available
     try {
       const savedMute = localStorage.getItem('totd_audio_muted');
       if (savedMute !== null) {
         this.isMuted = savedMute === 'true';
       }
-      const savedVol = localStorage.getItem('totd_audio_volume');
-      if (savedVol !== null) {
-        const parsed = parseFloat(savedVol);
-        if (!Number.isNaN(parsed)) {
-          this.masterVolume = Math.max(0, Math.min(1, parsed));
-        }
-      }
+      const readVol = (key: string, fallback: number): number => {
+        const raw = localStorage.getItem(key);
+        if (raw === null) return fallback;
+        const parsed = parseFloat(raw);
+        return Number.isNaN(parsed) ? fallback : Math.max(0, Math.min(1, parsed));
+      };
+      this.masterVolume = readVol('totd_audio_volume', 0.85);
+      this.musicVolume = readVol('totd_audio_music_volume', 0.80);
+      this.sfxVolume = readVol('totd_audio_sfx_volume', 0.90);
+      this.ambientVolume = readVol('totd_audio_ambient_volume', 0.55);
     } catch {}
+
+    this.installAutoUnlockListeners();
   }
 
   public static getInstance(): WebAudioSoundAdapter {
@@ -47,6 +97,20 @@ export class WebAudioSoundAdapter implements IAudioPort {
       WebAudioSoundAdapter.instance = new WebAudioSoundAdapter();
     }
     return WebAudioSoundAdapter.instance;
+  }
+
+  private installAutoUnlockListeners(): void {
+    if (this.autoUnlockInstalled || typeof window === 'undefined') return;
+    this.autoUnlockInstalled = true;
+    const unlock = (): void => {
+      this.unlockAndResumeIfNeeded();
+      if (this.ctx && this.ctx.state === 'running') {
+        window.removeEventListener('pointerdown', unlock, true);
+        window.removeEventListener('keydown', unlock, true);
+      }
+    };
+    window.addEventListener('pointerdown', unlock, { capture: true, passive: true });
+    window.addEventListener('keydown', unlock, { capture: true, passive: true });
   }
 
   public getCurrentTrackKey(): string {
@@ -57,13 +121,37 @@ export class WebAudioSoundAdapter implements IAudioPort {
     return resolveSoundscapeSpec(this.lastTrackKey);
   }
 
+  public getNowPlayingInfo(): NowPlayingAudioInfo {
+    return this.nowPlayingInfo;
+  }
+
+  public onNowPlayingChange(listener: (info: NowPlayingAudioInfo) => void): () => void {
+    this.nowPlayingListeners.add(listener);
+    return () => {
+      this.nowPlayingListeners.delete(listener);
+    };
+  }
+
+  private updateNowPlaying(info: NowPlayingAudioInfo): void {
+    this.nowPlayingInfo = info;
+    this.nowPlayingListeners.forEach(fn => {
+      try {
+        fn(info);
+      } catch {}
+    });
+  }
+
   public unlockAndResumeIfNeeded(): void {
     if (this.isMuted) return;
     try {
       const ctx = this.initContext();
       if (!ctx) return;
       if (ctx.state === 'suspended') {
-        ctx.resume().catch(() => {});
+        ctx.resume().then(() => {
+          if (!this.isBgmPlaying && this.lastTrackKey && !this.isMuted) {
+            this.playBgm(this.lastTrackKey, true);
+          }
+        }).catch(() => {});
       }
       if (!this.isBgmPlaying && this.lastTrackKey) {
         this.playBgm(this.lastTrackKey, true);
@@ -78,7 +166,7 @@ export class WebAudioSoundAdapter implements IAudioPort {
     } catch {}
 
     if (this.isMuted) {
-      this.stopBgm();
+      this.stopBgm(false);
     } else {
       this.playBgm(this.lastTrackKey);
     }
@@ -107,6 +195,60 @@ export class WebAudioSoundAdapter implements IAudioPort {
     return this.masterVolume;
   }
 
+  public getMusicVolume(): number {
+    return this.musicVolume;
+  }
+
+  public setMusicVolume(volume: number): number {
+    const clamped = Math.max(0, Math.min(1, Number.isFinite(volume) ? volume : 0.80));
+    this.musicVolume = clamped;
+    try {
+      localStorage.setItem('totd_audio_music_volume', String(clamped));
+    } catch {}
+    if (this.musicBusGain && this.ctx) {
+      try {
+        this.musicBusGain.gain.setTargetAtTime(clamped, this.ctx.currentTime, 0.04);
+      } catch {}
+    }
+    return this.musicVolume;
+  }
+
+  public getSfxVolume(): number {
+    return this.sfxVolume;
+  }
+
+  public setSfxVolume(volume: number): number {
+    const clamped = Math.max(0, Math.min(1, Number.isFinite(volume) ? volume : 0.90));
+    this.sfxVolume = clamped;
+    try {
+      localStorage.setItem('totd_audio_sfx_volume', String(clamped));
+    } catch {}
+    if (this.sfxBusGain && this.ctx) {
+      try {
+        this.sfxBusGain.gain.setTargetAtTime(clamped, this.ctx.currentTime, 0.03);
+      } catch {}
+    }
+    return this.sfxVolume;
+  }
+
+  public getAmbientVolume(): number {
+    return this.ambientVolume;
+  }
+
+  public setAmbientVolume(volume: number): number {
+    const clamped = Math.max(0, Math.min(1, Number.isFinite(volume) ? volume : 0.55));
+    this.ambientVolume = clamped;
+    try {
+      localStorage.setItem('totd_audio_ambient_volume', String(clamped));
+    } catch {}
+    if (this.ambientBusGain && this.ctx) {
+      try {
+        this.ambientBusGain.gain.setTargetAtTime(clamped, this.ctx.currentTime, 0.04);
+      } catch {}
+    }
+    return this.ambientVolume;
+  }
+
   private getOutputNode(ctx: AudioContext): AudioNode {
     if (!this.masterOutputGain) {
       this.masterOutputGain = ctx.createGain();
@@ -114,6 +256,33 @@ export class WebAudioSoundAdapter implements IAudioPort {
       this.masterOutputGain.connect(ctx.destination);
     }
     return this.masterOutputGain;
+  }
+
+  private getMusicOutputNode(ctx: AudioContext): AudioNode {
+    if (!this.musicBusGain) {
+      this.musicBusGain = ctx.createGain();
+      this.musicBusGain.gain.setValueAtTime(this.musicVolume, ctx.currentTime);
+      this.musicBusGain.connect(this.getOutputNode(ctx));
+    }
+    return this.musicBusGain;
+  }
+
+  private getSfxOutputNode(ctx: AudioContext): AudioNode {
+    if (!this.sfxBusGain) {
+      this.sfxBusGain = ctx.createGain();
+      this.sfxBusGain.gain.setValueAtTime(this.sfxVolume, ctx.currentTime);
+      this.sfxBusGain.connect(this.getOutputNode(ctx));
+    }
+    return this.sfxBusGain;
+  }
+
+  private getAmbientOutputNode(ctx: AudioContext): AudioNode {
+    if (!this.ambientBusGain) {
+      this.ambientBusGain = ctx.createGain();
+      this.ambientBusGain.gain.setValueAtTime(this.ambientVolume, ctx.currentTime);
+      this.ambientBusGain.connect(this.getOutputNode(ctx));
+    }
+    return this.ambientBusGain;
   }
 
   private initContext(): AudioContext | null {
@@ -164,16 +333,278 @@ export class WebAudioSoundAdapter implements IAudioPort {
     }
   }
 
-  public playBgm(trackKey: string, _loop: boolean = true): void {
+  private async loadAndDecodeTrackBuffer(ctx: AudioContext, url: string): Promise<AudioBuffer | null> {
+    const cached = this.decodedBufferCache.get(url);
+    if (cached) return cached;
+
+    const inflight = this.pendingBufferLoads.get(url);
+    if (inflight) return inflight;
+
+    if (typeof fetch !== 'function') return null;
+
+    const loadPromise = (async (): Promise<AudioBuffer | null> => {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) return null;
+        const arrBuf = await res.arrayBuffer();
+        const decoded = await ctx.decodeAudioData(arrBuf.slice(0));
+        this.decodedBufferCache.set(url, decoded);
+        return decoded;
+      } catch {
+        return null;
+      } finally {
+        this.pendingBufferLoads.delete(url);
+      }
+    })();
+
+    this.pendingBufferLoads.set(url, loadPromise);
+    return loadPromise;
+  }
+
+  private startAmbientNoiseLayer(ctx: AudioContext, spec: ActSoundscapeSpec, scale: number): void {
+    if (scale <= 0.01) return;
+    const noiseBuffer = this.getOrCreatePinkNoiseBuffer(ctx);
+    if (!noiseBuffer) return;
+
+    const now = ctx.currentTime;
+    const ambientBus = ctx.createGain();
+    ambientBus.gain.setValueAtTime(0.0001, now);
+    ambientBus.gain.linearRampToValueAtTime(1.0, now + 0.75);
+    ambientBus.connect(this.getAmbientOutputNode(ctx));
+    this.bgmAmbientGain = ambientBus;
+
+    const noiseSrc = ctx.createBufferSource();
+    noiseSrc.buffer = noiseBuffer;
+    noiseSrc.loop = true;
+
+    const noiseFilter = ctx.createBiquadFilter();
+    noiseFilter.type = spec.noiseFilterType;
+    noiseFilter.frequency.setValueAtTime(spec.noiseBaseFreqHz, now);
+    noiseFilter.Q.setValueAtTime(spec.noiseFilterType === 'bandpass' ? 2.4 : 0.9, now);
+
+    const noiseGain = ctx.createGain();
+    noiseGain.gain.setValueAtTime(spec.noiseGain * scale, now);
+
+    const lfoOsc = ctx.createOscillator();
+    const lfoGain = ctx.createGain();
+    lfoOsc.type = 'sine';
+    lfoOsc.frequency.setValueAtTime(spec.noiseLfoRateHz, now);
+    lfoGain.gain.setValueAtTime(spec.noiseLfoDepthHz, now);
+    lfoOsc.connect(lfoGain);
+    lfoGain.connect(noiseFilter.frequency);
+
+    noiseSrc.connect(noiseFilter);
+    noiseFilter.connect(noiseGain);
+    noiseGain.connect(ambientBus);
+
+    noiseSrc.start(now);
+    lfoOsc.start(now);
+    this.ambientSources.push(noiseSrc, lfoOsc);
+  }
+
+  private startProceduralSoundscape(ctx: AudioContext, spec: ActSoundscapeSpec, sessionToken: number): void {
+    if (this.isMuted || sessionToken !== this.bgmSessionToken) return;
+    const now = ctx.currentTime;
+
+    this.updateNowPlaying({
+      trackId: spec.id,
+      title: spec.displayLabel,
+      composer: 'Sintetizador Gótico WebAudio',
+      isRealAudio: false
+    });
+
+    // Dedicated Music Bus per track with smooth 0.75s fade-in routed through Music -> Master Volume
+    const masterBus = ctx.createGain();
+    masterBus.gain.setValueAtTime(0.0001, now);
+    masterBus.gain.linearRampToValueAtTime(1.0, now + 0.75);
+    masterBus.connect(this.getMusicOutputNode(ctx));
+    this.bgmMasterGain = masterBus;
+    this.isBgmPlaying = true;
+
+    // 1. Polyphonic Gothic Harmonic Drone
+    const droneFilter = ctx.createBiquadFilter();
+    droneFilter.type = 'lowpass';
+    droneFilter.frequency.setValueAtTime(spec.droneFilterHz, now);
+    droneFilter.connect(masterBus);
+
+    const droneGain = ctx.createGain();
+    droneGain.gain.setValueAtTime(spec.droneGain, now);
+    droneGain.connect(droneFilter);
+
+    spec.droneFreqs.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      osc.type = spec.droneWave;
+      osc.frequency.setValueAtTime(freq, now);
+      if (spec.detuneCents && idx > 0) {
+        osc.detune.setValueAtTime(idx % 2 === 1 ? spec.detuneCents : -spec.detuneCents, now);
+      }
+      osc.connect(droneGain);
+      osc.start(now);
+      this.droneOscs.push(osc);
+    });
+
+    // 2. LFO-Modulated Atmospheric Noise Bed (routed via independent Ambient bus)
+    this.startAmbientNoiseLayer(ctx, spec, 1.0);
+
+    // 3. Adaptive Melodic Arpeggiator + Dynamic Percussion Layer
+    let step = 0;
+    const melodyFilter = ctx.createBiquadFilter();
+    melodyFilter.type = 'lowpass';
+    melodyFilter.frequency.setValueAtTime(spec.isBoss ? 1450 : 1200, now);
+    melodyFilter.connect(masterBus);
+
+    this.bgmInterval = window.setInterval(() => {
+      if (!this.ctx || this.isMuted || this.bgmMasterGain !== masterBus) return;
+      const t = this.ctx.currentTime;
+      const freq = spec.melodyFreqs[step % spec.melodyFreqs.length];
+
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = spec.melodyWave;
+      osc.frequency.setValueAtTime(freq, t);
+      if (spec.detuneCents && step % 3 === 0) {
+        osc.detune.setValueAtTime(spec.detuneCents * 0.7, t);
+      }
+
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(spec.noteGain, t + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0008, t + spec.noteDurationSec);
+
+      osc.connect(gain);
+      gain.connect(melodyFilter);
+      osc.start(t);
+      osc.stop(t + spec.noteDurationSec + 0.02);
+
+      if (spec.id === 'bgm_boss_final_eclipse' && step % 4 === 0) {
+        const choir = this.ctx.createOscillator();
+        const choirGain = this.ctx.createGain();
+        choir.type = 'triangle';
+        choir.frequency.setValueAtTime(freq * 1.5, t);
+        choirGain.gain.setValueAtTime(0.001, t);
+        choirGain.gain.linearRampToValueAtTime(0.024, t + 0.05);
+        choirGain.gain.exponentialRampToValueAtTime(0.0008, t + 0.42);
+        choir.connect(choirGain);
+        choirGain.connect(melodyFilter);
+        choir.start(t);
+        choir.stop(t + 0.44);
+      }
+
+      this.triggerStepPercussion(spec.percussionPattern, step, t, masterBus);
+      step++;
+    }, spec.stepMs);
+
+    // 4. Periodic Environmental & Musical Accents
+    if (spec.accentChimeIntervalMs > 0 && spec.accentChimeKind !== 'none') {
+      this.bellInterval = window.setInterval(() => {
+        if (!this.ctx || this.isMuted || this.bgmMasterGain !== masterBus) return;
+        this.triggerSoundscapeAccent(spec.accentChimeKind, masterBus);
+      }, spec.accentChimeIntervalMs);
+    }
+  }
+
+  private playRealMusicTrack(
+    ctx: AudioContext,
+    spec: ActSoundscapeSpec,
+    realTrack: RealMusicTrackSpec,
+    loop: boolean,
+    sessionToken: number
+  ): void {
+    this.isBgmPlaying = true;
+    this.activeRealTrackUrl = realTrack.url;
+    this.updateNowPlaying({
+      trackId: spec.id,
+      title: realTrack.title,
+      composer: realTrack.composer,
+      isRealAudio: true,
+      assetUrl: realTrack.url
+    });
+
+    // Subtle atmospheric bed underlay controlled independently by Ambient Volume
+    this.startAmbientNoiseLayer(ctx, spec, realTrack.ambientUnderlayScale);
+
+    this.loadAndDecodeTrackBuffer(ctx, realTrack.url).then(audioBuffer => {
+      if (this.isMuted || sessionToken !== this.bgmSessionToken || !this.ctx) {
+        return;
+      }
+      if (!audioBuffer) {
+        // File absent or decode unavailable: seamlessly fall back to procedural soundscape
+        this.activeRealTrackUrl = null;
+        this.startProceduralSoundscape(this.ctx, spec, sessionToken);
+        return;
+      }
+
+      try {
+        const now = this.ctx.currentTime;
+        const source = this.ctx.createBufferSource();
+        source.buffer = audioBuffer;
+        source.loop = loop && realTrack.loop;
+
+        const trackGain = this.ctx.createGain();
+        trackGain.gain.setValueAtTime(0.0001, now);
+        trackGain.gain.linearRampToValueAtTime(realTrack.baseGain, now + realTrack.fadeInSec);
+
+        source.connect(trackGain);
+        trackGain.connect(this.getMusicOutputNode(this.ctx));
+
+        source.start(now);
+        this.activeRealSource = source;
+        this.activeRealGain = trackGain;
+        this.activeRealTrackUrl = realTrack.url;
+      } catch {
+        this.activeRealTrackUrl = null;
+        if (this.ctx && sessionToken === this.bgmSessionToken) {
+          this.startProceduralSoundscape(this.ctx, spec, sessionToken);
+        }
+      }
+    });
+  }
+
+  public playBgm(trackKey: string, loop: boolean = true): void {
     const spec = resolveSoundscapeSpec(trackKey);
     const normalizedKey = spec.id;
+    const realTrack = resolveRealMusicTrack(trackKey, normalizedKey);
 
-    // Idempotent guard: avoid restarting active track when area/boss polling re-checks
+    // Idempotent guard 1: exact same normalized track already playing
     if (this.isBgmPlaying && this.lastTrackKey === normalizedKey && !this.isMuted) {
       return;
     }
 
+    // Idempotent guard 2: seamless continuity when two connected scenes share the exact same real OST file
+    if (
+      this.isBgmPlaying &&
+      realTrack &&
+      this.activeRealTrackUrl === realTrack.url &&
+      !this.isMuted
+    ) {
+      this.lastTrackKey = normalizedKey;
+      this.updateNowPlaying({
+        trackId: normalizedKey,
+        title: realTrack.title,
+        composer: realTrack.composer,
+        isRealAudio: true,
+        assetUrl: realTrack.url
+      });
+      return;
+    }
+
     this.lastTrackKey = normalizedKey;
+    if (realTrack) {
+      this.updateNowPlaying({
+        trackId: normalizedKey,
+        title: realTrack.title,
+        composer: realTrack.composer,
+        isRealAudio: true,
+        assetUrl: realTrack.url
+      });
+    } else {
+      this.updateNowPlaying({
+        trackId: normalizedKey,
+        title: spec.displayLabel,
+        composer: 'Sintetizador Gótico WebAudio',
+        isRealAudio: false
+      });
+    }
+
     if (this.isMuted) return;
 
     try {
@@ -181,128 +612,11 @@ export class WebAudioSoundAdapter implements IAudioPort {
       const ctx = this.initContext();
       if (!ctx) return;
 
-      const now = ctx.currentTime;
-
-      // Dedicated Master Bus per track with smooth 0.75s fade-in routed through Master Volume
-      const masterBus = ctx.createGain();
-      masterBus.gain.setValueAtTime(0.0001, now);
-      masterBus.gain.linearRampToValueAtTime(1.0, now + 0.75);
-      masterBus.connect(this.getOutputNode(ctx));
-      this.bgmMasterGain = masterBus;
-      this.isBgmPlaying = true;
-
-      // 1. Polyphonic Gothic Harmonic Drone (lowpass filtered, optional eerie detune for Londinium/Abyss)
-      const droneFilter = ctx.createBiquadFilter();
-      droneFilter.type = 'lowpass';
-      droneFilter.frequency.setValueAtTime(spec.droneFilterHz, now);
-      droneFilter.connect(masterBus);
-
-      const droneGain = ctx.createGain();
-      droneGain.gain.setValueAtTime(spec.droneGain, now);
-      droneGain.connect(droneFilter);
-
-      spec.droneFreqs.forEach((freq, idx) => {
-        const osc = ctx.createOscillator();
-        osc.type = spec.droneWave;
-        osc.frequency.setValueAtTime(freq, now);
-        if (spec.detuneCents && idx > 0) {
-          osc.detune.setValueAtTime(idx % 2 === 1 ? spec.detuneCents : -spec.detuneCents, now);
-        }
-        osc.connect(droneGain);
-        osc.start(now);
-        this.droneOscs.push(osc);
-      });
-
-      // 2. LFO-Modulated Atmospheric Noise Bed (wind gusts, forge heat, hearth fire, subterranean hum, abyss void)
-      const noiseBuffer = this.getOrCreatePinkNoiseBuffer(ctx);
-      if (noiseBuffer) {
-        const noiseSrc = ctx.createBufferSource();
-        noiseSrc.buffer = noiseBuffer;
-        noiseSrc.loop = true;
-
-        const noiseFilter = ctx.createBiquadFilter();
-        noiseFilter.type = spec.noiseFilterType;
-        noiseFilter.frequency.setValueAtTime(spec.noiseBaseFreqHz, now);
-        noiseFilter.Q.setValueAtTime(spec.noiseFilterType === 'bandpass' ? 2.4 : 0.9, now);
-
-        const noiseGain = ctx.createGain();
-        noiseGain.gain.setValueAtTime(spec.noiseGain, now);
-
-        // Slow LFO sweeps the filter frequency to create organic gusts / breathing abyss
-        const lfoOsc = ctx.createOscillator();
-        const lfoGain = ctx.createGain();
-        lfoOsc.type = 'sine';
-        lfoOsc.frequency.setValueAtTime(spec.noiseLfoRateHz, now);
-        lfoGain.gain.setValueAtTime(spec.noiseLfoDepthHz, now);
-        lfoOsc.connect(lfoGain);
-        lfoGain.connect(noiseFilter.frequency);
-
-        noiseSrc.connect(noiseFilter);
-        noiseFilter.connect(noiseGain);
-        noiseGain.connect(masterBus);
-
-        noiseSrc.start(now);
-        lfoOsc.start(now);
-        this.ambientSources.push(noiseSrc, lfoOsc);
-      }
-
-      // 3. Adaptive Melodic Arpeggiator + Dynamic Percussion Layer
-      let step = 0;
-      const melodyFilter = ctx.createBiquadFilter();
-      melodyFilter.type = 'lowpass';
-      melodyFilter.frequency.setValueAtTime(spec.isBoss ? 1450 : 1200, now);
-      melodyFilter.connect(masterBus);
-
-      this.bgmInterval = window.setInterval(() => {
-        if (!this.ctx || this.isMuted || this.bgmMasterGain !== masterBus) return;
-        const t = this.ctx.currentTime;
-        const freq = spec.melodyFreqs[step % spec.melodyFreqs.length];
-
-        // Primary melody voice
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        osc.type = spec.melodyWave;
-        osc.frequency.setValueAtTime(freq, t);
-        if (spec.detuneCents && step % 3 === 0) {
-          osc.detune.setValueAtTime(spec.detuneCents * 0.7, t);
-        }
-
-        gain.gain.setValueAtTime(0.001, t);
-        gain.gain.linearRampToValueAtTime(spec.noteGain, t + 0.025);
-        gain.gain.exponentialRampToValueAtTime(0.0008, t + spec.noteDurationSec);
-
-        osc.connect(gain);
-        gain.connect(melodyFilter);
-        osc.start(t);
-        osc.stop(t + spec.noteDurationSec + 0.02);
-
-        // Climax boss harmonic choir upper-fifth shimmer on accented beats
-        if (spec.id === 'bgm_boss_final_eclipse' && step % 4 === 0) {
-          const choir = this.ctx.createOscillator();
-          const choirGain = this.ctx.createGain();
-          choir.type = 'triangle';
-          choir.frequency.setValueAtTime(freq * 1.5, t);
-          choirGain.gain.setValueAtTime(0.001, t);
-          choirGain.gain.linearRampToValueAtTime(0.024, t + 0.05);
-          choirGain.gain.exponentialRampToValueAtTime(0.0008, t + 0.42);
-          choir.connect(choirGain);
-          choirGain.connect(melodyFilter);
-          choir.start(t);
-          choir.stop(t + 0.44);
-        }
-
-        // Rhythmic percussion synthesis per Act / Boss pattern
-        this.triggerStepPercussion(spec.percussionPattern, step, t, masterBus);
-
-        step++;
-      }, spec.stepMs);
-
-      // 4. Periodic Environmental & Musical Accents (bells, cavern drips, venetian glass, dawn harp, abyss pulse)
-      if (spec.accentChimeIntervalMs > 0 && spec.accentChimeKind !== 'none') {
-        this.bellInterval = window.setInterval(() => {
-          if (!this.ctx || this.isMuted || this.bgmMasterGain !== masterBus) return;
-          this.triggerSoundscapeAccent(spec.accentChimeKind, masterBus);
-        }, spec.accentChimeIntervalMs);
+      const sessionToken = ++this.bgmSessionToken;
+      if (realTrack) {
+        this.playRealMusicTrack(ctx, spec, realTrack, loop, sessionToken);
+      } else {
+        this.startProceduralSoundscape(ctx, spec, sessionToken);
       }
     } catch {}
   }
@@ -475,6 +789,7 @@ export class WebAudioSoundAdapter implements IAudioPort {
 
   public stopBgm(fadeOut: boolean = false): void {
     this.isBgmPlaying = false;
+    this.bgmSessionToken++;
     if (this.bgmInterval) {
       clearInterval(this.bgmInterval);
       this.bgmInterval = null;
@@ -487,9 +802,17 @@ export class WebAudioSoundAdapter implements IAudioPort {
     const oldDrones = this.droneOscs;
     const oldAmbients = this.ambientSources;
     const oldMaster = this.bgmMasterGain;
+    const oldAmbientGain = this.bgmAmbientGain;
+    const oldRealSrc = this.activeRealSource;
+    const oldRealGain = this.activeRealGain;
+
     this.droneOscs = [];
     this.ambientSources = [];
     this.bgmMasterGain = null;
+    this.bgmAmbientGain = null;
+    this.activeRealSource = null;
+    this.activeRealGain = null;
+    this.activeRealTrackUrl = null;
 
     const cleanupNodes = (): void => {
       oldDrones.forEach(osc => {
@@ -504,20 +827,40 @@ export class WebAudioSoundAdapter implements IAudioPort {
           src.disconnect();
         } catch {}
       });
+      if (oldRealSrc) {
+        try {
+          oldRealSrc.stop();
+          oldRealSrc.disconnect();
+        } catch {}
+      }
+      if (oldRealGain) {
+        try {
+          oldRealGain.disconnect();
+        } catch {}
+      }
       if (oldMaster) {
         try {
           oldMaster.disconnect();
         } catch {}
       }
+      if (oldAmbientGain) {
+        try {
+          oldAmbientGain.disconnect();
+        } catch {}
+      }
     };
 
-    if (fadeOut && this.ctx && oldMaster) {
+    if (fadeOut && this.ctx && (oldMaster || oldRealGain || oldAmbientGain)) {
       try {
         const now = this.ctx.currentTime;
-        oldMaster.gain.cancelScheduledValues(now);
-        oldMaster.gain.setValueAtTime(Math.max(0.0001, oldMaster.gain.value), now);
-        oldMaster.gain.linearRampToValueAtTime(0.0001, now + 0.35);
-        window.setTimeout(cleanupNodes, 380);
+        const fadeSec = 0.45;
+        [oldMaster, oldRealGain, oldAmbientGain].forEach(g => {
+          if (!g) return;
+          g.gain.cancelScheduledValues(now);
+          g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), now);
+          g.gain.linearRampToValueAtTime(0.0001, now + fadeSec);
+        });
+        window.setTimeout(cleanupNodes, Math.round(fadeSec * 1000) + 40);
       } catch {
         cleanupNodes();
       }
@@ -543,7 +886,7 @@ export class WebAudioSoundAdapter implements IAudioPort {
       const gain = ctx.createGain();
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.getSfxOutputNode(ctx));
 
       const now = ctx.currentTime;
 
@@ -610,7 +953,7 @@ export class WebAudioSoundAdapter implements IAudioPort {
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.getSfxOutputNode(ctx));
 
       osc.start(now);
       osc.stop(now + 0.13);
@@ -634,7 +977,7 @@ export class WebAudioSoundAdapter implements IAudioPort {
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.getSfxOutputNode(ctx));
       osc.start(now);
       osc.stop(now + 0.26);
     } catch {}
@@ -657,7 +1000,7 @@ export class WebAudioSoundAdapter implements IAudioPort {
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.getSfxOutputNode(ctx));
       osc.start(now);
       osc.stop(now + 0.21);
     } catch {}
@@ -680,7 +1023,7 @@ export class WebAudioSoundAdapter implements IAudioPort {
       gain1.gain.exponentialRampToValueAtTime(0.001, now + (isCinematic ? 0.6 : 0.3));
 
       osc1.connect(gain1);
-      gain1.connect(ctx.destination);
+      gain1.connect(this.getSfxOutputNode(ctx));
       osc1.start(now);
       osc1.stop(now + (isCinematic ? 0.61 : 0.31));
     } catch {}
@@ -703,7 +1046,7 @@ export class WebAudioSoundAdapter implements IAudioPort {
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.getSfxOutputNode(ctx));
       osc.start(now);
       osc.stop(now + 0.51);
     } catch {}
@@ -728,7 +1071,7 @@ export class WebAudioSoundAdapter implements IAudioPort {
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35 + i * 0.04);
 
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this.getSfxOutputNode(ctx));
         osc.start(now + i * 0.04);
         osc.stop(now + 0.36 + i * 0.04);
       }
@@ -753,7 +1096,7 @@ export class WebAudioSoundAdapter implements IAudioPort {
         gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.05 + 0.03);
 
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this.getSfxOutputNode(ctx));
         osc.start(now + i * 0.05);
         osc.stop(now + i * 0.05 + 0.035);
       }
@@ -777,7 +1120,7 @@ export class WebAudioSoundAdapter implements IAudioPort {
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.getSfxOutputNode(ctx));
       osc.start(now);
       osc.stop(now + 0.26);
     } catch {}
@@ -800,7 +1143,7 @@ export class WebAudioSoundAdapter implements IAudioPort {
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.getSfxOutputNode(ctx));
       osc.start(now);
       osc.stop(now + 0.23);
     } catch {}
@@ -825,7 +1168,7 @@ export class WebAudioSoundAdapter implements IAudioPort {
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22 + idx * 0.02);
 
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this.getSfxOutputNode(ctx));
         osc.start(now + idx * 0.02);
         osc.stop(now + 0.23 + idx * 0.02);
       });
@@ -851,7 +1194,7 @@ export class WebAudioSoundAdapter implements IAudioPort {
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.getSfxOutputNode(ctx));
       osc.start(now);
       osc.stop(now + 0.23);
     } catch {}
@@ -874,7 +1217,7 @@ export class WebAudioSoundAdapter implements IAudioPort {
       snapGain.gain.setValueAtTime(0.25, now);
       snapGain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
       snapOsc.connect(snapGain);
-      snapGain.connect(ctx.destination);
+      snapGain.connect(this.getSfxOutputNode(ctx));
       snapOsc.start(now);
       snapOsc.stop(now + 0.09);
 
@@ -888,7 +1231,7 @@ export class WebAudioSoundAdapter implements IAudioPort {
       clangGain.gain.setValueAtTime(0.28, now + 0.02);
       clangGain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
       clangOsc.connect(clangGain);
-      clangGain.connect(ctx.destination);
+      clangGain.connect(this.getSfxOutputNode(ctx));
       clangOsc.start(now + 0.02);
       clangOsc.stop(now + 0.27);
     } catch {}
@@ -911,7 +1254,7 @@ export class WebAudioSoundAdapter implements IAudioPort {
       stoneGain.gain.setValueAtTime(0.32, now);
       stoneGain.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
       stoneOsc.connect(stoneGain);
-      stoneGain.connect(ctx.destination);
+      stoneGain.connect(this.getSfxOutputNode(ctx));
       stoneOsc.start(now);
       stoneOsc.stop(now + 0.76);
 
@@ -925,7 +1268,7 @@ export class WebAudioSoundAdapter implements IAudioPort {
       hingeGain.gain.setValueAtTime(0.18, now + 0.1);
       hingeGain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
       hingeOsc.connect(hingeGain);
-      hingeGain.connect(ctx.destination);
+      hingeGain.connect(this.getSfxOutputNode(ctx));
       hingeOsc.start(now + 0.1);
       hingeOsc.stop(now + 0.5);
     } catch {}
@@ -955,7 +1298,7 @@ export class WebAudioSoundAdapter implements IAudioPort {
 
       osc1.connect(gain);
       osc2.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.getSfxOutputNode(ctx));
 
       osc1.start(now);
       osc2.start(now);
@@ -982,7 +1325,7 @@ export class WebAudioSoundAdapter implements IAudioPort {
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.getSfxOutputNode(ctx));
       osc.start(now);
       osc.stop(now + 0.31);
     } catch {}
@@ -1008,7 +1351,7 @@ export class WebAudioSoundAdapter implements IAudioPort {
         gain.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.045);
 
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this.getSfxOutputNode(ctx));
         osc.start(now + delay);
         osc.stop(now + delay + 0.05);
       });
@@ -1035,7 +1378,7 @@ export class WebAudioSoundAdapter implements IAudioPort {
         gain.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.12);
 
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this.getSfxOutputNode(ctx));
         osc.start(now + delay);
         osc.stop(now + delay + 0.13);
       });
@@ -1066,7 +1409,7 @@ export class WebAudioSoundAdapter implements IAudioPort {
 
       osc1.connect(gain);
       osc2.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.getSfxOutputNode(ctx));
 
       osc1.start(now);
       osc2.start(now);
@@ -1093,7 +1436,7 @@ export class WebAudioSoundAdapter implements IAudioPort {
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.getSfxOutputNode(ctx));
       osc.start(now);
       osc.stop(now + 0.46);
     } catch {}
@@ -1116,7 +1459,7 @@ export class WebAudioSoundAdapter implements IAudioPort {
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.getSfxOutputNode(ctx));
       osc.start(now);
       osc.stop(now + 0.1);
     } catch {}
@@ -1150,7 +1493,7 @@ export class WebAudioSoundAdapter implements IAudioPort {
 
       osc1.connect(gain);
       osc2.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.getSfxOutputNode(ctx));
 
       osc1.start(now);
       osc2.start(now);
@@ -1186,7 +1529,7 @@ export class WebAudioSoundAdapter implements IAudioPort {
 
       osc1.connect(gain);
       osc2.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.getSfxOutputNode(ctx));
 
       osc1.start(now);
       osc2.start(now);
@@ -1214,7 +1557,7 @@ export class WebAudioSoundAdapter implements IAudioPort {
         gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.22);
 
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this.getSfxOutputNode(ctx));
 
         osc.start(now + i * 0.08);
         osc.stop(now + i * 0.08 + 0.23);
@@ -1247,7 +1590,7 @@ export class WebAudioSoundAdapter implements IAudioPort {
 
       osc1.connect(gain);
       osc2.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.getSfxOutputNode(ctx));
 
       osc1.start(now);
       osc2.start(now);
@@ -1274,7 +1617,7 @@ export class WebAudioSoundAdapter implements IAudioPort {
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.getSfxOutputNode(ctx));
       osc.start(now);
       osc.stop(now + 0.39);
     } catch {}
@@ -1299,7 +1642,7 @@ export class WebAudioSoundAdapter implements IAudioPort {
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.getSfxOutputNode(ctx));
       osc.start(now);
       osc.stop(now + 0.63);
     } catch {}
@@ -1324,7 +1667,7 @@ export class WebAudioSoundAdapter implements IAudioPort {
         gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.05 + 1.2);
 
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this.getSfxOutputNode(ctx));
         osc.start(now + idx * 0.05);
         osc.stop(now + idx * 0.05 + 1.25);
       });
