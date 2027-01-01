@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { resolvePublicAssetUrl } from '../../infrastructure/assets/AssetPathResolver';
 
 export interface AnimatedBillboardClip {
   url: string;
@@ -54,7 +55,8 @@ export class ThreeVisualDesignSystem {
     const existing = this.textureCache.get(cacheKey);
     if (existing) return existing;
 
-    const tex = this.loader.load(url, loaded => {
+    const resolvedUrl = resolvePublicAssetUrl(url);
+    const tex = this.loader.load(resolvedUrl, loaded => {
       loaded.colorSpace = THREE.SRGBColorSpace;
       loaded.magFilter = THREE.NearestFilter;
       loaded.minFilter = THREE.NearestFilter;
@@ -75,7 +77,8 @@ export class ThreeVisualDesignSystem {
     const existing = this.textureCache.get(url);
     if (existing) return existing;
 
-    const tex = this.loader.load(url, loaded => {
+    const resolvedUrl = resolvePublicAssetUrl(url);
+    const tex = this.loader.load(resolvedUrl, loaded => {
       loaded.colorSpace = THREE.SRGBColorSpace;
       loaded.needsUpdate = true;
     });

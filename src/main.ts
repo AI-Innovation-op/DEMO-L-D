@@ -12,6 +12,7 @@ import { CharacterDialogueScene } from './presentation/scenes/CharacterDialogueS
 import { CinematicScene } from './presentation/scenes/CinematicScene';
 import { FinalCreditsScene } from './presentation/scenes/FinalCreditsScene';
 import { Oakhaven3DExperience } from './presentation/three/Oakhaven3DExperience';
+import { CrossModeSaveBridge, map3DAreaToActNumber } from './domain/save/CrossModeSaveBridge';
 import {
   HD_CANVAS_HEIGHT,
   HD_CANVAS_WIDTH,
@@ -54,6 +55,12 @@ export function launch3DPrototype(): void {
       }
     });
   }
+  if (!activeHeroFrom2D) {
+    const crossSnap = CrossModeSaveBridge.readSnapshot();
+    if (crossSnap) {
+      activeHeroFrom2D = crossSnap.leaderId;
+    }
+  }
 
   // Create 3D sub-wrapper
   let threeWrapper = document.getElementById('three-wrapper') as HTMLElement;
@@ -82,14 +89,25 @@ export function launch3DPrototype(): void {
 export function exit3DPrototype(startDirect2D: boolean = false, scenarioIndex?: number): void {
   const activeHeroFrom3D = three3dExperience ? three3dExperience.activeHero : 'thomas';
   let resolvedScenario = scenarioIndex || 1;
-  if (!scenarioIndex && three3dExperience) {
-    const areaMgr = (three3dExperience as unknown as { dungeonAreaManager?: { currentArea?: string } }).dungeonAreaManager;
-    const area = areaMgr?.currentArea || 'surface';
-    if (area === 'belltower_summit') resolvedScenario = 2;
-    else if (area === 'great_stone_bridge') resolvedScenario = 3;
-    else if (area === 'londinium_citadel') resolvedScenario = 4;
-    else if (area === 'inverted_cathedral') resolvedScenario = 5;
-    else resolvedScenario = 1;
+  if (three3dExperience) {
+    const expAny = three3dExperience as unknown as {
+      dungeonAreaManager?: { currentArea?: string };
+      oakhavenNarrativePhase?: string;
+      currentCanonChapterId?: number;
+      hasForgedAlbaGris?: boolean;
+    };
+    const area = expAny.dungeonAreaManager?.currentArea || 'surface';
+    const computedAct = map3DAreaToActNumber(area, expAny.oakhavenNarrativePhase);
+    if (!scenarioIndex) {
+      resolvedScenario = computedAct;
+    }
+    CrossModeSaveBridge.syncProgressFrom3D({
+      area,
+      narrativePhase: expAny.oakhavenNarrativePhase,
+      leaderId: activeHeroFrom3D,
+      currentChapterId: expAny.currentCanonChapterId,
+      unlockedWeaponIds: expAny.hasForgedAlbaGris ? ['short_sword', 'alba_gris'] : ['short_sword']
+    });
   }
 
   const threeWrapper = document.getElementById('three-wrapper');

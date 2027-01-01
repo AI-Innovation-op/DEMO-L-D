@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { CharacterId } from '../../domain/character/CharacterEnums';
 import { WebAudioSoundAdapter } from '../../infrastructure/audio/WebAudioSoundAdapter';
 import { SessionStateStore } from '../../domain/save/SessionStateStore';
+import { CrossModeSaveBridge } from '../../domain/save/CrossModeSaveBridge';
 import { configureHDSceneCamera } from '../ui/CrispTextPipeline';
 
 export class TitleScene extends Phaser.Scene {
@@ -359,10 +360,10 @@ export class TitleScene extends Phaser.Scene {
     });
 
     // Footer Version Text
-    const footerText = this.add.text(0, 114, 'DEMO NARRATIVA · 0.5.0', {
+    const footerText = this.add.text(0, 114, 'EDICIÓN COMPLETA 2D & 3D · v1.0.0', {
       fontFamily: 'monospace',
-      fontSize: '8px',
-      color: '#84739c'
+      fontSize: '7.5px',
+      color: '#a892c4'
     }).setOrigin(0.5);
 
     this.menuContainer.add(footerText);
@@ -612,16 +613,16 @@ export class TitleScene extends Phaser.Scene {
     const dimBg = this.add.rectangle(0, 0, 640, 360, 0x040208, 0.84).setInteractive();
     dimBg.on('pointerdown', (p: Phaser.Input.Pointer) => p.event.stopPropagation());
 
-    const frameW = 446;
-    const frameH = 296;
+    const frameW = 468;
+    const frameH = 330;
     const winBg = this.add.rectangle(0, 0, frameW, frameH, 0x0c0817, 0.98)
       .setStrokeStyle(2, 0xd4af37);
     const winInner = this.add.rectangle(0, 0, frameW - 8, frameH - 8)
       .setStrokeStyle(1, 0x472e5a);
 
-    const title = this.add.text(0, -124, '✦ OPCIONES & MEZCLADOR DE AUDIO ✦', {
+    const title = this.add.text(0, -142, '✦ OPCIONES, AUDIO & GUARDADO CRUZADO ✦', {
       fontFamily: 'Cinzel, Georgia, serif',
-      fontSize: '11.5px',
+      fontSize: '11px',
       color: '#ffd700',
       fontStyle: 'bold'
     }).setOrigin(0.5);
@@ -629,11 +630,11 @@ export class TitleScene extends Phaser.Scene {
     const nowInfo = this.audio.getNowPlayingInfo();
     const ostSubtitle = this.add.text(
       0,
-      -106,
+      -124,
       `♪ BSO Activa: «${nowInfo.title}» — ${nowInfo.composer}`,
       {
         fontFamily: 'serif',
-        fontSize: '8.5px',
+        fontSize: '8.2px',
         color: '#ffe8a3',
         fontStyle: 'italic'
       }
@@ -643,13 +644,13 @@ export class TitleScene extends Phaser.Scene {
 
     // Audio Mute Toggle
     const isMuted = this.audio.getIsMuted();
-    const audioBtn = this.add.rectangle(-96, -78, 184, 24, 0x181126, 0.95)
+    const audioBtn = this.add.rectangle(-98, -97, 188, 22, 0x181126, 0.95)
       .setStrokeStyle(1.3, 0x6e4b8a)
       .setInteractive({ useHandCursor: true });
 
-    const audioTxt = this.add.text(-96, -78, isMuted ? 'SONIDO: [ 🔇 SILENCIADO ]' : 'SONIDO: [ 🔊 ACTIVADO ]', {
+    const audioTxt = this.add.text(-98, -97, isMuted ? 'SONIDO: [ 🔇 SILENCIADO ]' : 'SONIDO: [ 🔊 ACTIVADO ]', {
       fontFamily: 'monospace',
-      fontSize: '8.5px',
+      fontSize: '8.2px',
       color: isMuted ? '#ff7777' : '#aaffaa',
       fontStyle: 'bold'
     }).setOrigin(0.5);
@@ -662,13 +663,13 @@ export class TitleScene extends Phaser.Scene {
     });
 
     // Fullscreen Toggle
-    const fsBtn = this.add.rectangle(96, -78, 184, 24, 0x181126, 0.95)
+    const fsBtn = this.add.rectangle(98, -97, 188, 22, 0x181126, 0.95)
       .setStrokeStyle(1.3, 0x6e4b8a)
       .setInteractive({ useHandCursor: true });
 
-    const fsTxt = this.add.text(96, -78, 'PANTALLA COMPLETA [ALTERNAR]', {
+    const fsTxt = this.add.text(98, -97, 'PANTALLA COMPLETA [ALTERNAR]', {
       fontFamily: 'monospace',
-      fontSize: '8px',
+      fontSize: '7.8px',
       color: '#ffd700',
       fontStyle: 'bold'
     }).setOrigin(0.5);
@@ -720,18 +721,18 @@ export class TitleScene extends Phaser.Scene {
     ];
 
     channels.forEach((ch, idx) => {
-      const cy = -36 + idx * 34;
-      const rowBg = this.add.rectangle(0, cy, 386, 26, 0x150e24, 0.94)
+      const cy = -62 + idx * 30;
+      const rowBg = this.add.rectangle(0, cy, 404, 24, 0x150e24, 0.94)
         .setStrokeStyle(1, 0x45305e);
 
-      const lbl = this.add.text(-180, cy, ch.label, {
+      const lbl = this.add.text(-190, cy, ch.label, {
         fontFamily: 'Cinzel, monospace',
-        fontSize: '8px',
+        fontSize: '7.8px',
         color: '#ebe0fa',
         fontStyle: 'bold'
       }).setOrigin(0, 0.5);
 
-      const barW = 148;
+      const barW = 154;
       const barX = -22;
       const barBg = this.add.rectangle(barX, cy, barW, 8, 0x090512, 0.98)
         .setOrigin(0, 0.5)
@@ -739,9 +740,9 @@ export class TitleScene extends Phaser.Scene {
       const barFill = this.add.rectangle(barX + 1, cy, Math.max(2, (barW - 2) * ch.get()), 6, ch.color, 0.95)
         .setOrigin(0, 0.5);
 
-      const pctText = this.add.text(182, cy, `${Math.round(ch.get() * 100)}%`, {
+      const pctText = this.add.text(192, cy, `${Math.round(ch.get() * 100)}%`, {
         fontFamily: 'monospace',
-        fontSize: '8px',
+        fontSize: '7.8px',
         color: '#ffd700',
         fontStyle: 'bold'
       }).setOrigin(1, 0.5);
@@ -755,7 +756,7 @@ export class TitleScene extends Phaser.Scene {
         }
       };
 
-      const minusBtn = this.add.rectangle(-42, cy, 20, 18, 0x26183b, 0.96)
+      const minusBtn = this.add.rectangle(-42, cy, 20, 17, 0x26183b, 0.96)
         .setStrokeStyle(1, 0x7a599e)
         .setInteractive({ useHandCursor: true });
       const minusTxt = this.add.text(-42, cy, '−', {
@@ -765,10 +766,10 @@ export class TitleScene extends Phaser.Scene {
         fontStyle: 'bold'
       }).setOrigin(0.5);
 
-      const plusBtn = this.add.rectangle(142, cy, 20, 18, 0x26183b, 0.96)
+      const plusBtn = this.add.rectangle(148, cy, 20, 17, 0x26183b, 0.96)
         .setStrokeStyle(1, 0x7a599e)
         .setInteractive({ useHandCursor: true });
-      const plusTxt = this.add.text(142, cy, '+', {
+      const plusTxt = this.add.text(148, cy, '+', {
         fontFamily: 'monospace',
         fontSize: '10px',
         color: '#ffd700',
@@ -787,11 +788,77 @@ export class TitleScene extends Phaser.Scene {
       this.activeModalContainer?.add([rowBg, lbl, barBg, barFill, pctText, minusBtn, minusTxt, plusBtn, plusTxt]);
     });
 
+    // Cross-Mode 2D ↔ 3D Unified Save Status + JSON Export Backup
+    const crossSnap = CrossModeSaveBridge.readSnapshot();
+    const syncLabel = crossSnap
+      ? `💾 Progreso Cruzado (2D ↔ 3D): Acto ${crossSnap.scenarioIndex} · ${crossSnap.leaderId.toUpperCase()} (${crossSnap.lastMode.toUpperCase()})`
+      : '💾 Progreso Cruzado (2D ↔ 3D): Listo para sincronizar al guardar';
+    const syncStatusTxt = this.add.text(0, 62, syncLabel, {
+      fontFamily: 'monospace',
+      fontSize: '7.4px',
+      color: '#a3f7c7'
+    }).setOrigin(0.5);
+
+    const exportBtnBg = this.add.rectangle(-98, 90, 188, 22, 0x1a263b, 0.96)
+      .setStrokeStyle(1, 0x4e85bd)
+      .setInteractive({ useHandCursor: true });
+    const exportBtnTxt = this.add.text(-98, 90, '⬇ EXPORTAR RESPALDO (.JSON)', {
+      fontFamily: 'monospace',
+      fontSize: '7.5px',
+      color: '#b8e6ff',
+      fontStyle: 'bold'
+    }).setOrigin(0.5);
+
+    exportBtnBg.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      p.event.stopPropagation();
+      this.audio.playSfx('menu_select');
+      try {
+        const json = CrossModeSaveBridge.exportUnifiedBackupJson();
+        const blob = new Blob([json], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'the-light-in-the-darkness-save.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        syncStatusTxt.setText('✓ Respaldo descargado: the-light-in-the-darkness-save.json').setColor('#ffd700');
+      } catch {
+        syncStatusTxt.setText('⚠ No se pudo descargar el respaldo JSON').setColor('#ff9999');
+      }
+    });
+
+    let confirmClearArmed = false;
+    const clearBtnBg = this.add.rectangle(98, 90, 188, 22, 0x2b121c, 0.96)
+      .setStrokeStyle(1, 0x993d54)
+      .setInteractive({ useHandCursor: true });
+    const clearBtnTxt = this.add.text(98, 90, '↺ REINICIAR PROGRESO GUARDADO', {
+      fontFamily: 'monospace',
+      fontSize: '7.5px',
+      color: '#ffb3bf',
+      fontStyle: 'bold'
+    }).setOrigin(0.5);
+
+    clearBtnBg.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      p.event.stopPropagation();
+      if (!confirmClearArmed) {
+        confirmClearArmed = true;
+        clearBtnTxt.setText('⚠ CLIC DE NUEVO PARA CONFIRMAR').setColor('#ffd700');
+        return;
+      }
+      this.audio.playSfx('menu_select');
+      CrossModeSaveBridge.clearAllProgress();
+      confirmClearArmed = false;
+      clearBtnTxt.setText('✓ PROGRESO REINICIADO').setColor('#98f5c4');
+      syncStatusTxt.setText('💾 Progreso 2D y 3D reiniciado limpiamente').setColor('#ffd700');
+    });
+
     // Close button (generous interactive rectangle)
-    const closeBtnBg = this.add.rectangle(0, 118, 176, 24, 0x1b1226, 0.96)
+    const closeBtnBg = this.add.rectangle(0, 134, 176, 23, 0x1b1226, 0.96)
       .setStrokeStyle(1.2, 0x6c4c8c)
       .setInteractive({ useHandCursor: true });
-    const closeBtn = this.add.text(0, 118, '[ VOLVER AL MENÚ ]', {
+    const closeBtn = this.add.text(0, 134, '[ VOLVER AL MENÚ ]', {
       fontFamily: 'monospace',
       fontSize: '9px',
       color: '#bba8d4'
@@ -810,7 +877,12 @@ export class TitleScene extends Phaser.Scene {
       this.closeModal();
     });
 
-    this.activeModalContainer.add([closeBtnBg, closeBtn]);
+    this.activeModalContainer.add([
+      syncStatusTxt,
+      exportBtnBg, exportBtnTxt,
+      clearBtnBg, clearBtnTxt,
+      closeBtnBg, closeBtn
+    ]);
   }
 
   // ==========================================
@@ -932,14 +1004,22 @@ export class TitleScene extends Phaser.Scene {
     const colSeparator = this.add.rectangle(0, 2, 1, 174, 0x3d2754);
     this.activeModalContainer.add(colSeparator);
 
-    // Cuadro de consejo de Shalem al fondo
-    const tipBg = this.add.rectangle(0, 104, frameW - 32, 22, 0x140e21, 0.92)
-      .setStrokeStyle(1, 0x5a3e75);
-    const tipText = this.add.text(0, 104, '💡 CONSEJO DE SHALEM: La barra azul de Guardia se regenera sola tras 2s sin recibir golpes.', {
-      fontFamily: 'sans-serif',
-      fontSize: '7.8px',
-      color: '#98f5c4',
-      fontStyle: 'italic'
+    // Live USB / Bluetooth Gamepad detection & mapping strip
+    let gamepadConnected = false;
+    try {
+      const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : [];
+      gamepadConnected = Array.from(pads || []).some(p => p && p.connected);
+    } catch {}
+    const tipBg = this.add.rectangle(0, 104, frameW - 32, 24, 0x121c29, 0.94)
+      .setStrokeStyle(1, gamepadConnected ? 0x45c486 : 0x5a3e75);
+    const tipLabel = gamepadConnected
+      ? '🎮 MANDO USB DETECTADO: Stick Mover · X/Y Ataque · B Esquiva · A Interactuar · LB Parry · LT Bálsamo · RT Héroe'
+      : '🎮 MANDO USB / BLUETOOTH COMPATIBLE: X/□ Ligero · Y/△ Fuerte · B/○ Esquiva · A/✕ Acción · LB Parry · LT Bálsamo';
+    const tipText = this.add.text(0, 104, tipLabel, {
+      fontFamily: 'monospace',
+      fontSize: '7px',
+      color: gamepadConnected ? '#88ffbb' : '#b8e8ff',
+      fontStyle: 'bold'
     }).setOrigin(0.5);
     this.activeModalContainer.add([tipBg, tipText]);
 
@@ -1294,8 +1374,16 @@ export class TitleScene extends Phaser.Scene {
     this.activeModalContainer?.add(closeBtn);
   }
 
-  /** Read the lightweight checkpoint from localStorage. Returns null if none. */
+  /** Read unified 2D ↔ 3D checkpoint from CrossModeSaveBridge or legacy litd_checkpoint. */
   private loadCheckpoint(): { characterId: string; scenarioIndex: number; timestamp: number } | null {
+    const unified = CrossModeSaveBridge.readSnapshot();
+    if (unified) {
+      return {
+        characterId: unified.leaderId,
+        scenarioIndex: unified.scenarioIndex,
+        timestamp: unified.timestamp
+      };
+    }
     try {
       const raw = localStorage.getItem('litd_checkpoint');
       if (!raw) return null;

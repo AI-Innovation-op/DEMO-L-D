@@ -2,6 +2,9 @@ import { defineConfig } from 'vite';
 import path from 'path';
 
 export default defineConfig({
+  // Relative base (`./`) ensures the built `dist/` bundle works cleanly on
+  // itch.io HTML5 ZIP, GitHub Pages, Vercel, Netlify, and desktop wrappers (Tauri/Electron).
+  base: process.env.VITE_BASE_PATH || './',
   resolve: {
     alias: {
       '@domain': path.resolve(__dirname, './src/domain'),
@@ -14,7 +17,7 @@ export default defineConfig({
     port: 3000,
     open: false,
     watch: {
-      ignored: ['**/art/**', '**/Mejoras a futuro/**']
+      ignored: ['**/art/**', '**/Mejoras a futuro/**', '**/release/**']
     }
   },
   build: {

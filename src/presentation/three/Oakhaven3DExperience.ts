@@ -14,6 +14,8 @@ import {
 } from '../../domain/progression/ChronicleAchievements';
 import { HeroType } from '../../domain/progression/Skill';
 import { GameSaveManager } from '../../infrastructure/storage/GameSaveManager';
+import { CrossModeSaveBridge } from '../../domain/save/CrossModeSaveBridge';
+import { resolvePublicAssetUrl } from '../../infrastructure/assets/AssetPathResolver';
 import { GamepadInputAdapter3D, GamepadFrameState3D } from '../../infrastructure/input/GamepadInputAdapter3D';
 import { Party } from '../../domain/party/Party';
 import { HeroId, HERO_DEFINITIONS } from '../../domain/party/HeroCombatState';
@@ -6955,7 +6957,7 @@ export class Oakhaven3DExperience {
       headerEl.style.color = slide.accentColor;
     }
     if (subEl) subEl.innerText = slide.subtitle;
-    if (imgEl) imgEl.src = slide.imageUrl;
+    if (imgEl) imgEl.src = resolvePublicAssetUrl(slide.imageUrl);
     if (bodyEl) bodyEl.innerText = slide.body;
     if (nextBtn) {
       nextBtn.innerText =
@@ -7938,6 +7940,14 @@ export class Oakhaven3DExperience {
         </div>
       </div>
     `;
+
+    // Rewrite all relative `/assets/...` DOM image paths against runtime Vite BASE_URL (itch.io / GH Pages / Desktop)
+    this.uiOverlay.querySelectorAll('img').forEach(img => {
+      const rawSrc = img.getAttribute('src');
+      if (rawSrc && rawSrc.startsWith('/assets/')) {
+        img.setAttribute('src', resolvePublicAssetUrl(rawSrc));
+      }
+    });
 
     this.container.appendChild(this.uiOverlay);
 
@@ -9146,7 +9156,9 @@ export class Oakhaven3DExperience {
 
     const heroPortrait = this.uiOverlay?.querySelector('#p3d-hero-portrait') as HTMLImageElement | null;
     if (heroPortrait) {
-      heroPortrait.src = isKhaterine ? '/assets/characters/portrait_khaterine.png' : '/assets/characters/portrait_thomas.png';
+      heroPortrait.src = resolvePublicAssetUrl(
+        isKhaterine ? '/assets/characters/portrait_khaterine.png' : '/assets/characters/portrait_thomas.png'
+      );
       heroPortrait.style.borderColor = isKhaterine ? '#8e44ad' : '#d4af37';
     }
 
@@ -9177,7 +9189,7 @@ export class Oakhaven3DExperience {
       container.style.borderColor = borderColor;
     }
     if (img) {
-      img.src = this.normalizePortraitUrl(portrait);
+      img.src = resolvePublicAssetUrl(this.normalizePortraitUrl(portrait));
       img.style.borderColor = borderColor;
     }
     this.hudCompactController.notifyDialogueToast(7.5);
@@ -15220,6 +15232,19 @@ export class Oakhaven3DExperience {
       }
     });
 
+    // Synchronize 3D progress seamlessly with 2D SessionStateStore & TitleScene Continue checkpoint
+    const syncedWeapons = ['short_sword'];
+    if (this.morwennaState === 'DEAD') syncedWeapons.push('lamento_oakhaven');
+    if (this.hasForgedAlbaGris) syncedWeapons.push('alba_gris');
+    CrossModeSaveBridge.syncProgressFrom3D({
+      area: this.dungeonAreaManager.currentArea,
+      narrativePhase: this.oakhavenNarrativePhase,
+      leaderId: activeId,
+      currentChapterId: this.currentCanonChapterId,
+      unlockedWeaponIds: syncedWeapons,
+      activeArrowType: this.arsenalManager.getSelectedArrowType()
+    });
+
     this.updateHUD();
   }
 
@@ -15630,25 +15655,29 @@ export class Oakhaven3DExperience {
         const fireStock = this.arsenalManager.getArrowStock(this.inventory, 'fire');
         const silverStock = this.arsenalManager.getArrowStock(this.inventory, 'silver');
         const selected = this.arsenalManager.getSelectedArrowType();
-        const arrowIconUrl =
+        const arrowIconUrl = resolvePublicAssetUrl(
           selected === 'fire'
             ? '/assets/icons/icon_arrow_fire.png'
             : selected === 'silver'
               ? '/assets/icons/icon_arrow_silver.png'
-              : '/assets/icons/icon_arrow_abyssal.png';
+              : '/assets/icons/icon_arrow_abyssal.png'
+        );
         const typeLabel = selected === 'abyssal' ? 'Abisal (∞)' : selected === 'fire' ? `Fuego Fatuo (${fireStock})` : `Plata (${silverStock})`;
         weaponBadge.innerHTML = `<img src="${arrowIconUrl}" alt="" style="width:13px;height:13px;image-rendering:pixelated;vertical-align:-2px;margin-right:4px;" />MUNICIÓN: <span style="color:#ffd700;font-weight:bold;">${typeLabel}</span> <span style="font-size:8.5px;color:#a3f7ff;">[R / Clic]</span>`;
         weaponBadge.style.cursor = 'pointer';
         weaponBadge.style.color = '#e6b8ff';
       } else {
         const flaskStock = this.arsenalManager.getFlaskStock(this.inventory);
+        const flaskIconUrl = resolvePublicAssetUrl('/assets/icons/icon_holy_fire_flask.png');
         const flaskHtml =
           flaskStock > 0
-            ? ` · <img src="/assets/icons/icon_holy_fire_flask.png" alt="" style="width:12px;height:12px;image-rendering:pixelated;vertical-align:-2px;" /> (${flaskStock}) [T]`
+            ? ` · <img src="${flaskIconUrl}" alt="" style="width:12px;height:12px;image-rendering:pixelated;vertical-align:-2px;" /> (${flaskStock}) [T]`
             : ' · [T] Lanzar';
-        const swordIconUrl = this.hasForgedAlbaGris
-          ? '/assets/icons/icon_dawn_grey_sword.png'
-          : '/assets/icons/icon_weapon_short_sword.png';
+        const swordIconUrl = resolvePublicAssetUrl(
+          this.hasForgedAlbaGris
+            ? '/assets/icons/icon_dawn_grey_sword.png'
+            : '/assets/icons/icon_weapon_short_sword.png'
+        );
         const swordName = this.hasForgedAlbaGris ? 'Alba Gris' : 'Espada Corta';
         weaponBadge.innerHTML = this.playerStats.isArmed
           ? `<img src="${swordIconUrl}" alt="" style="width:13px;height:13px;image-rendering:pixelated;vertical-align:-2px;margin-right:4px;" />${swordName}${flaskHtml}`
@@ -15660,11 +15689,12 @@ export class Oakhaven3DExperience {
 
     const morwennaPortraitEl = this.uiOverlay.querySelector('#p3d-boss-morwenna-portrait') as HTMLImageElement | null;
     if (morwennaPortraitEl) {
-      const targetMorwennaSrc =
+      const targetMorwennaRaw =
         this.morwennaPhase === 2
           ? '/assets/characters/portrait_morwenna_phase2.png'
           : '/assets/characters/portrait_morwenna.png';
-      if (!morwennaPortraitEl.src.endsWith(targetMorwennaSrc)) {
+      const targetMorwennaSrc = resolvePublicAssetUrl(targetMorwennaRaw);
+      if (!morwennaPortraitEl.src.endsWith(targetMorwennaRaw.replace(/^\//, ''))) {
         morwennaPortraitEl.src = targetMorwennaSrc;
       }
     }

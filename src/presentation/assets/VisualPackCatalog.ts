@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { resolvePublicAssetUrl } from '../../infrastructure/assets/AssetPathResolver';
 
 export interface SpriteSubAnimSpec {
   key: string;
@@ -463,22 +464,22 @@ export const VISUAL_PACK_3D_CONCEPTS: readonly Concept3DSpec[] = [
 
 export function preloadVisualPackInPhaser(scene: Phaser.Scene): void {
   for (const spec of VISUAL_PACK_SPRITESHEETS) {
-    scene.load.spritesheet(spec.id, spec.url, {
+    scene.load.spritesheet(spec.id, resolvePublicAssetUrl(spec.url), {
       frameWidth: spec.frameWidth,
       frameHeight: spec.frameHeight
     });
   }
   for (const icon of VISUAL_PACK_ICONS) {
-    scene.load.image(icon.id, icon.url);
+    scene.load.image(icon.id, resolvePublicAssetUrl(icon.url));
   }
   for (const bg of VISUAL_PACK_BACKGROUNDS) {
-    scene.load.image(bg.id, bg.url);
+    scene.load.image(bg.id, resolvePublicAssetUrl(bg.url));
   }
   for (const portrait of VISUAL_PACK_PORTRAITS) {
-    scene.load.image(portrait.id, portrait.url);
+    scene.load.image(portrait.id, resolvePublicAssetUrl(portrait.url));
   }
   for (const loading of VISUAL_PACK_LOADING_SCREENS) {
-    scene.load.image(loading.id, loading.url);
+    scene.load.image(loading.id, resolvePublicAssetUrl(loading.url));
   }
 }
 

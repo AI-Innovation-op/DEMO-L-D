@@ -13,6 +13,7 @@ import { StoryProgress } from '../../domain/story/StoryProgress';
 import { ProphecyRepository } from '../../domain/mission/Mission';
 import { Weapon } from '../../domain/weapon/Weapon';
 import { SessionStateStore } from '../../domain/save/SessionStateStore';
+import { CrossModeSaveBridge } from '../../domain/save/CrossModeSaveBridge';
 import { EventBus } from '../../domain/shared/DomainEvent';
 import { FinisherStyle, FinisherTriggeredEvent } from '../../domain/combat/CombatTypes';
 import {
@@ -4468,16 +4469,16 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  /** Persist full session (level, EXP, weapons, relics) and lightweight checkpoint to localStorage. */
+  /** Persist full session (level, EXP, weapons, relics) and unified 2D ↔ 3D checkpoint to localStorage. */
   private saveCheckpoint(): void {
     try {
       SessionStateStore.getInstance().saveSession(this.player, this.allyChar, this.currentScenario, this.storyProgress);
-      const checkpoint = {
-        characterId: this.player.id,
+      CrossModeSaveBridge.syncProgressFrom2D({
         scenarioIndex: this.currentScenario,
-        timestamp: Date.now()
-      };
-      localStorage.setItem('litd_checkpoint', JSON.stringify(checkpoint));
+        leaderId: this.player.id,
+        unlockedWeaponIds: this.unlockedWeaponIds,
+        activeArrowType: this.activeArrowType2D
+      });
     } catch { /* quota / private browsing – silently ignore */ }
   }
 

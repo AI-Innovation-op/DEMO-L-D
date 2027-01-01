@@ -8,6 +8,7 @@ import {
   RealMusicTrackSpec,
   resolveRealMusicTrack
 } from '../../domain/audio/RealMusicCatalog';
+import { resolvePublicAssetUrl } from '../assets/AssetPathResolver';
 
 /**
  * Hybrid WebAudio Sound & Adaptive Dark-Gothic Soundtrack Engine:
@@ -344,7 +345,7 @@ export class WebAudioSoundAdapter implements IAudioPort {
 
     const loadPromise = (async (): Promise<AudioBuffer | null> => {
       try {
-        const res = await fetch(url);
+        const res = await fetch(resolvePublicAssetUrl(url));
         if (!res.ok) return null;
         const arrBuf = await res.arrayBuffer();
         const decoded = await ctx.decodeAudioData(arrBuf.slice(0));

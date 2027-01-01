@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader, GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { resolvePublicAssetUrl } from '../../infrastructure/assets/AssetPathResolver';
 
 export type CanonicalGlbSlotId =
   | 'thomas'
@@ -130,7 +131,7 @@ export class GothicModelLoader3D {
   public async autoLoadFromManifest(): Promise<CanonicalGlbSlotId[]> {
     if (typeof fetch === 'undefined') return [];
     try {
-      const res = await fetch('/assets/models/manifest.json', { cache: 'no-cache' });
+      const res = await fetch(resolvePublicAssetUrl('/assets/models/manifest.json'), { cache: 'no-cache' });
       if (!res.ok) return [];
       const data = await res.json();
       const enabled: unknown[] = Array.isArray(data?.enabledModels) ? data.enabledModels : [];
@@ -139,7 +140,7 @@ export class GothicModelLoader3D {
       for (const rawId of enabled) {
         if (typeof rawId === 'string' && rawId in CANONICAL_GLB_SLOTS) {
           const slotId = rawId as CanonicalGlbSlotId;
-          const ok = await this.loadSlotFromUrl(slotId, CANONICAL_GLB_SLOTS[slotId].url);
+          const ok = await this.loadSlotFromUrl(slotId, resolvePublicAssetUrl(CANONICAL_GLB_SLOTS[slotId].url));
           if (ok) loaded.push(slotId);
         }
       }

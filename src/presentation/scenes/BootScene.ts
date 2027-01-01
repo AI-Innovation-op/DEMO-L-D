@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { ProceduralAssetGenerator } from '../../infrastructure/graphics/ProceduralAssetGenerator';
+import { resolvePublicAssetUrl } from '../../infrastructure/assets/AssetPathResolver';
 import { preloadVisualPackInPhaser, registerVisualPackAnimations } from '../assets/VisualPackCatalog';
 import { applyHybridPixelArtFilterPolicy } from '../ui/CrispTextPipeline';
 
@@ -13,25 +14,25 @@ export class BootScene extends Phaser.Scene {
     preloadVisualPackInPhaser(this);
 
     // 2. Load standalone legacy narrative illustrations & title cover
-    this.load.image('thomas_attack', '/assets/characters/thomas_attack.png');
-    this.load.image('thomas_disarmed', '/assets/characters/thomas_disarmed.png');
-    this.load.image('khaterine_attack', '/assets/characters/khaterine_attack.png');
-    this.load.image('shalem_cat', '/assets/characters/shalem_cat.png');
-    this.load.image('elowen_npc', '/assets/characters/elowen_npc.png');
-    this.load.image('elowen_campanario', '/assets/characters/elowen_campanario.png');
-    this.load.image('padre_cedric', '/assets/characters/padre_cedric.png');
+    this.load.image('thomas_attack', resolvePublicAssetUrl('/assets/characters/thomas_attack.png'));
+    this.load.image('thomas_disarmed', resolvePublicAssetUrl('/assets/characters/thomas_disarmed.png'));
+    this.load.image('khaterine_attack', resolvePublicAssetUrl('/assets/characters/khaterine_attack.png'));
+    this.load.image('shalem_cat', resolvePublicAssetUrl('/assets/characters/shalem_cat.png'));
+    this.load.image('elowen_npc', resolvePublicAssetUrl('/assets/characters/elowen_npc.png'));
+    this.load.image('elowen_campanario', resolvePublicAssetUrl('/assets/characters/elowen_campanario.png'));
+    this.load.image('padre_cedric', resolvePublicAssetUrl('/assets/characters/padre_cedric.png'));
 
-    this.load.image('ash_prowler', '/assets/characters/ash_prowler.png');
-    this.load.image('ash_prowler_attack', '/assets/characters/ash_prowler_attack.png');
-    this.load.image('boss_morwenna', '/assets/characters/boss_morwenna.png');
-    this.load.image('morwenna_crucible', '/assets/characters/morwenna_crucible.png');
-    this.load.image('boss_malphas', '/assets/characters/boss_malphas.png');
-    this.load.image('lamento_oakhaven', '/assets/characters/lamento_oakhaven.png');
-    this.load.image('boss_astaroth', '/assets/characters/boss_astaroth.png');
+    this.load.image('ash_prowler', resolvePublicAssetUrl('/assets/characters/ash_prowler.png'));
+    this.load.image('ash_prowler_attack', resolvePublicAssetUrl('/assets/characters/ash_prowler_attack.png'));
+    this.load.image('boss_morwenna', resolvePublicAssetUrl('/assets/characters/boss_morwenna.png'));
+    this.load.image('morwenna_crucible', resolvePublicAssetUrl('/assets/characters/morwenna_crucible.png'));
+    this.load.image('boss_malphas', resolvePublicAssetUrl('/assets/characters/boss_malphas.png'));
+    this.load.image('lamento_oakhaven', resolvePublicAssetUrl('/assets/characters/lamento_oakhaven.png'));
+    this.load.image('boss_astaroth', resolvePublicAssetUrl('/assets/characters/boss_astaroth.png'));
 
     // 3. Load cover & legacy loading alias
-    this.load.image('title_cover', '/assets/title_cover.png');
-    this.load.image('loading_concept_art', '/assets/loading/belltower-crucible.png');
+    this.load.image('title_cover', resolvePublicAssetUrl('/assets/title_cover.png'));
+    this.load.image('loading_concept_art', resolvePublicAssetUrl('/assets/loading/belltower-crucible.png'));
   }
 
   public create(): void {
