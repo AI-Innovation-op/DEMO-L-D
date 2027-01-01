@@ -44,11 +44,22 @@ npx tauri build
 ```
 *(Requiere tener instalado Rust + Visual Studio Build Tools en Windows.)*
 
-### Opción rápida solo con Node.js: **Electron + electron-builder**
-1. Crea un `electron-main.cjs` mínimo que cargue `dist/index.html` en una `BrowserWindow({ width: 1280, height: 720 })`.
-2. Empaqueta con `npx electron-builder --win nsis` para generar el instalador `.exe`.
+### Opción lista para usar con 1 comando (solo Node.js): **Electron (`electron/main.cjs` ya incluido)**
+El proyecto ya incluye el lanzador nativo [`electron/main.cjs`](../electron/main.cjs) configurado a `1280×720`, fondo gótico `#0b0714`, pantalla completa con `F11` / `Alt+Enter`, GPU de alto rendimiento y reproducción WebAudio desbloqueada:
+
+```powershell
+# Probar la ventana de escritorio directamente en Windows (2D con selector 3D)
+npm run desktop:run
+
+# O abrir directamente en el modo 3D HD-2D
+npm run desktop:run:3d
+
+# Generar carpeta con ejecutable Windows (.exe) portable en release/TheLightInTheDarkness-win32-x64/
+npm run desktop:pack:win
+```
 
 ---
 
-## 5. Añadir más composiciones musicales propias
-Consulta [`public/assets/audio/README_AUDIO.md`](../public/assets/audio/README_AUDIO.md) para agregar pistas `.mp3` / `.ogg` nuevas y asignarlas por acto o jefe en `src/domain/audio/RealMusicCatalog.ts`.
+## 5. Textos de Tienda y Nuevas Composiciones de la BSO
+* 🏪 Copia y pega la ficha comercial lista para publicar desde [`docs/TEXTO_PAGINA_ITCH_IO.md`](./TEXTO_PAGINA_ITCH_IO.md).
+* 🎼 Consulta [`docs/FICHA_COMPOSICION_BSO_FALTANTE.md`](./FICHA_COMPOSICION_BSO_FALTANTE.md) y [`public/assets/audio/README_AUDIO.md`](../public/assets/audio/README_AUDIO.md) para agregar tus próximas pistas `.mp3` en `src/domain/audio/RealMusicCatalog.ts`.

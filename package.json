@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "description": "The Light in the Darkness - Gothic HD-2D & 3D Action-Adventure (Phaser 3 + Three.js + DDD + TypeScript)",
+  "main": "electron/main.cjs",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,6 +11,9 @@
     "build:gh-pages": "tsc && vite build --base=/DEMO-L-D/",
     "preview": "vite preview --port 4173",
     "release:zip": "powershell -ExecutionPolicy Bypass -File scripts/package-itch-release.ps1",
+    "desktop:run": "npm run build && npx --yes electron .",
+    "desktop:run:3d": "npm run build && npx --yes electron . --3d",
+    "desktop:pack:win": "npm run build && npx --yes @electron/packager . TheLightInTheDarkness --platform=win32 --arch=x64 --out=release --overwrite --ignore=\"^/(art|docs|tests|src|scripts|release|\\.git|\\.github)\"",
     "test": "vitest run",
     "test:watch": "vitest"
   },

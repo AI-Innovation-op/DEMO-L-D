@@ -17,7 +17,13 @@ export type GothicSurfacePattern =
   | 'hd2d_mossy_stone'
   | 'hd2d_oak_bark'
   | 'hd2d_autumn_foliage'
-  | 'hd2d_wood_planks';
+  | 'hd2d_wood_planks'
+  | 'hd2d_willow_forest_floor'
+  | 'hd2d_willow_foliage'
+  | 'hd2d_foundry_brick_bronze'
+  | 'hd2d_bridge_ashlar_wet'
+  | 'hd2d_londinium_gilded_marble'
+  | 'hd2d_abyssal_cathedral_obsidian';
 
 /**
  * Deterministic procedural PBR + crisp HD-2D pixel-art architectural texture generator
@@ -576,6 +582,141 @@ export class GothicMaterialLibrary3D {
       ctx.fillStyle = '#474a5c';
       ctx.fillRect(0, 25, w, 2);
       ctx.fillRect(0, h - 31, w, 2);
+    } else if (pattern === 'hd2d_willow_forest_floor') {
+      // Moonlit Black Willow Forest soil: dark emerald moss, damp peat, violet root tendrils & silver leaves
+      ctx.fillStyle = '#121a18';
+      ctx.fillRect(0, 0, w, h);
+      const soilPalette = ['#182420', '#1f2e28', '#151e22', '#23362d', '#1c1829'];
+      for (let y = 0; y < h; y += 4) {
+        for (let x = 0; x < w; x += 4) {
+          const n = this.hash2D(x, y, 151);
+          ctx.fillStyle = soilPalette[Math.floor(n * soilPalette.length) % soilPalette.length];
+          ctx.fillRect(x, y, 4, 4);
+          if (n > 0.91) {
+            // Fallen silver-violet willow leaf
+            ctx.fillStyle = n > 0.96 ? '#b89df2' : '#7b5ba6';
+            ctx.fillRect(x, y, 4, 2);
+          } else if (n < 0.08) {
+            // Damp mossy tuft
+            ctx.fillStyle = '#2d4d3a';
+            ctx.fillRect(x, y, 4, 3);
+          }
+        }
+      }
+    } else if (pattern === 'hd2d_willow_foliage') {
+      // Deep nocturnal violet-indigo weeping willow leaves with silver moonlit tips
+      ctx.fillStyle = '#170d24';
+      ctx.fillRect(0, 0, w, h);
+      const willowPalette = ['#261438', '#331c4a', '#1e112e', '#40225c', '#2b1c3d'];
+      for (let y = 0; y < h; y += 4) {
+        for (let x = 0; x < w; x += 4) {
+          const n = this.hash2D(x, y, 163);
+          ctx.fillStyle = willowPalette[Math.floor(n * willowPalette.length) % willowPalette.length];
+          ctx.fillRect(x, y, 4, 6);
+          if (n > 0.87) {
+            ctx.fillStyle = '#9b72cf';
+            ctx.fillRect(x + 1, y, 2, 3);
+          }
+        }
+      }
+    } else if (pattern === 'hd2d_foundry_brick_bronze') {
+      // Act II Belltower & Crucible: soot-stained Gothic foundry brickwork + riveted bronze bands
+      ctx.fillStyle = '#171219';
+      ctx.fillRect(0, 0, w, h);
+      const brickH = 16;
+      const brickW = 32;
+      for (let r = 0; r < h / brickH; r++) {
+        const y = r * brickH;
+        const off = (r % 2) * 16;
+        for (let c = -1; c <= w / brickW; c++) {
+          const x = c * brickW + off;
+          const n = this.hash2D(c + 5, r + 13, 177);
+          ctx.fillStyle = n > 0.66 ? '#3d2c35' : n > 0.33 ? '#30232c' : '#261b24';
+          ctx.fillRect(x + 2, y + 2, brickW - 3, brickH - 3);
+          // Warm forge ember highlight on top edge
+          ctx.fillStyle = n > 0.75 ? '#664338' : '#4a3540';
+          ctx.fillRect(x + 2, y + 2, brickW - 4, 2);
+        }
+      }
+      // Riveted bronze foundry reinforcement trim band
+      ctx.fillStyle = '#5c4018';
+      ctx.fillRect(0, h - 14, w, 12);
+      ctx.fillStyle = '#8f6726';
+      ctx.fillRect(0, h - 13, w, 3);
+      for (let rx = 8; rx < w; rx += 16) {
+        ctx.fillStyle = '#c9973e';
+        ctx.fillRect(rx, h - 9, 4, 4);
+      }
+    } else if (pattern === 'hd2d_bridge_ashlar_wet') {
+      // Act III Great Stone Bridge: rain-slicked dark granite pavers with wet blue-silver sheen
+      ctx.fillStyle = '#13161f';
+      ctx.fillRect(0, 0, w, h);
+      const rows = 6;
+      const rowH = Math.floor(h / rows);
+      const colW = 32;
+      for (let r = 0; r < rows + 1; r++) {
+        const y = r * rowH;
+        const off = (r % 2) * 16;
+        for (let c = -1; c <= 4; c++) {
+          const x = c * colW + off;
+          const n = this.hash2D(c + 19, r + 23, 191);
+          ctx.fillStyle = n > 0.68 ? '#3b4254' : n > 0.34 ? '#2e3444' : '#242938';
+          ctx.fillRect(x + 2, y + 2, colW - 3, rowH - 3);
+          // Wet rain-slicked top specular edge
+          ctx.fillStyle = n > 0.5 ? '#637391' : '#4a5670';
+          ctx.fillRect(x + 3, y + 2, colW - 5, 2);
+          ctx.fillStyle = '#161a24';
+          ctx.fillRect(x + 2, y + rowH - 2, colW - 3, 2);
+        }
+      }
+    } else if (pattern === 'hd2d_londinium_gilded_marble') {
+      // Act IV Londinium Citadel: polished ivory-pearl palace marble tiles inlaid with golden filigree
+      ctx.fillStyle = '#cfc9de';
+      ctx.fillRect(0, 0, w, h);
+      const tile = 64;
+      for (let ty = 0; ty < h; ty += tile) {
+        for (let tx = 0; tx < w; tx += tile) {
+          const n = this.hash2D(tx, ty, 211);
+          ctx.fillStyle = n > 0.5 ? '#ebe6f7' : '#ded8ed';
+          ctx.fillRect(tx + 3, ty + 3, tile - 6, tile - 6);
+
+          // Subtle diagonal amethyst-grey marble vein
+          ctx.strokeStyle = 'rgba(130, 112, 165, 0.35)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(tx + 8, ty + 12);
+          ctx.lineTo(tx + tile - 10, ty + tile - 14);
+          ctx.stroke();
+
+          // Inlaid golden royal filigree border & corner diamond
+          ctx.strokeStyle = '#c99e36';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(tx + 2, ty + 2, tile - 4, tile - 4);
+          ctx.fillStyle = '#ffd76b';
+          ctx.fillRect(tx + tile * 0.5 - 3, ty + tile * 0.5 - 3, 6, 6);
+        }
+      }
+    } else if (pattern === 'hd2d_abyssal_cathedral_obsidian') {
+      // Act V Inverted Cathedral: cosmic dark obsidian slabs etched with glowing crimson/cyan abyssal runes
+      ctx.fillStyle = '#0d0816';
+      ctx.fillRect(0, 0, w, h);
+      const cell = 32;
+      for (let y = 0; y < h; y += cell) {
+        for (let x = 0; x < w; x += cell) {
+          const n = this.hash2D(x, y, 233);
+          ctx.fillStyle = n > 0.6 ? '#211536' : n > 0.25 ? '#180f29' : '#120b20';
+          ctx.fillRect(x + 2, y + 2, cell - 4, cell - 4);
+          ctx.fillStyle = '#38235c';
+          ctx.fillRect(x + 2, y + 2, cell - 4, 2);
+
+          // Glowing cosmic runic sigil in alternating tiles
+          if (n > 0.58) {
+            ctx.strokeStyle = n > 0.82 ? '#5ce1ff' : '#d9388a';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(x + 10, y + 10, 12, 12);
+          }
+        }
+      }
     }
   }
 }

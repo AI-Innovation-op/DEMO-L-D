@@ -2918,12 +2918,19 @@ export class Oakhaven3DExperience {
   private createBlackWillowForest(): void {
     this.blackWillowForestGroup = new THREE.Group();
 
-    // 1. Dark Mossy Soil Ground (z: -125 to -172, x: -7.5 to 7.5)
+    const forestSoilTex = GothicMaterialLibrary3D.getHD2DTexture('hd2d_willow_forest_floor', 6, 18);
+    const barkTex = GothicMaterialLibrary3D.getHD2DTexture('hd2d_oak_bark', 2, 3);
+    const willowLeafTex = GothicMaterialLibrary3D.getHD2DTexture('hd2d_willow_foliage', 3, 3);
+    const mossyStoneTex = GothicMaterialLibrary3D.getHD2DTexture('hd2d_mossy_stone', 2, 2);
+    const stoneBump = GothicMaterialLibrary3D.getSurfaceTexture('gothic_stone', 2, 2);
+
+    // 1. HD-2D Moonlit Mossy Soil & Fallen Silver-Leaf Ground (z: -125 to -172, x: -7.5 to 7.5)
     const forestGroundGeo = new THREE.PlaneGeometry(16, 52, 16, 16);
     const forestGroundMat = new THREE.MeshStandardMaterial({
-      color: 0x243428, // illuminated mossy forest soil
-      roughness: 0.88,
-      metalness: 0.05
+      color: 0xc8dcd0,
+      ...(forestSoilTex ? { map: forestSoilTex } : { color: 0x243428 }),
+      roughness: 0.9,
+      metalness: 0.06
     });
     const forestGround = new THREE.Mesh(forestGroundGeo, forestGroundMat);
     forestGround.rotation.x = -Math.PI / 2;
@@ -2932,7 +2939,12 @@ export class Oakhaven3DExperience {
     this.blackWillowForestGroup.add(forestGround);
 
     // 2. Gateway Arch returning to Crypts at z = -125.8
-    const stoneArchMat = new THREE.MeshStandardMaterial({ color: 0x222226, roughness: 0.9 });
+    const stoneArchMat = new THREE.MeshStandardMaterial({
+      color: 0xb6b0c8,
+      ...(mossyStoneTex ? { map: mossyStoneTex } : { color: 0x222226 }),
+      ...(stoneBump ? { bumpMap: stoneBump, bumpScale: 0.055 } : {}),
+      roughness: 0.9
+    });
     const cryptReturnArch = new THREE.Mesh(new THREE.BoxGeometry(3.6, 4.6, 0.7), stoneArchMat);
     cryptReturnArch.position.set(0, 2.3, -125.8);
 
@@ -2949,9 +2961,19 @@ export class Oakhaven3DExperience {
     cryptReturnLight.position.set(0, 2.0, -126.5);
     this.blackWillowForestGroup.add(cryptReturnArch, cryptReturnPlane, cryptReturnLight);
 
-    // 3. Ancient Gnarled Black Willows (14 trees scattered along the trail)
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x1a1210, roughness: 0.96 });
-    const leafMat = new THREE.MeshStandardMaterial({ color: 0x22132a, roughness: 0.85 }); // dark violet-tinged foliage
+    // 3. Ancient Gnarled Black Willows (14 trees scattered along the trail with HD-2D bark & weeping violet foliage)
+    const trunkMat = new THREE.MeshStandardMaterial({
+      color: 0x8f7462,
+      ...(barkTex ? { map: barkTex } : { color: 0x1a1210 }),
+      roughness: 0.95
+    });
+    const leafMat = new THREE.MeshStandardMaterial({
+      color: 0xcbb8e8,
+      ...(willowLeafTex ? { map: willowLeafTex } : { color: 0x22132a }),
+      emissive: 0x140822,
+      emissiveIntensity: 0.25,
+      roughness: 0.86
+    });
 
     const willowConfigs = [
       { x: -5.2, z: -129, scale: 1.1, rot: 0.2 },
@@ -2997,47 +3019,34 @@ export class Oakhaven3DExperience {
       this.blackWillowForestGroup.add(treeGroup);
     });
 
-    // 4. Monumental Central Black Willow (El Gran Sauce Negro) at (0, 0, -150)
+    // 4. Monumental Central Black Willow Sanctuary Base at (0, 0, -150)
+    // Low gnarled root buttresses + mossy mound supporting the unobstructed 7.2x8.6m `prop_great_black_willow.png` HD-2D sprite!
     const greatWillowGroup = new THREE.Group();
     greatWillowGroup.position.set(0, 0, -150);
 
-    const greatTrunkMat = new THREE.MeshStandardMaterial({ color: 0x11090c, roughness: 0.98 });
-    const greatTrunk = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.4, 9.5, 9), greatTrunkMat);
-    greatTrunk.position.y = 4.75;
-    greatTrunk.castShadow = true;
-    greatWillowGroup.add(greatTrunk);
+    const greatTrunkMat = new THREE.MeshStandardMaterial({
+      color: 0x7d6254,
+      ...(barkTex ? { map: barkTex } : { color: 0x11090c }),
+      roughness: 0.96
+    });
 
-    // 4 Massive Arching Root Buttresses
+    const rootMound = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.1, 0.48, 12), stoneArchMat);
+    rootMound.position.y = 0.24;
+    rootMound.receiveShadow = true;
+    greatWillowGroup.add(rootMound);
+
+    // 4 Low Spreading Root Spurs around the base (never blocking the pixel-art tree trunk/canopy!)
     [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5].forEach(ang => {
-      const rootArch = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.8, 4.5, 6), greatTrunkMat);
-      rootArch.position.set(Math.cos(ang) * 2.2, 1.8, Math.sin(ang) * 2.2);
-      rootArch.rotation.z = Math.sin(ang) * 0.45;
-      rootArch.rotation.x = Math.cos(ang) * 0.45;
+      const rootArch = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.45, 2.4, 6), greatTrunkMat);
+      rootArch.position.set(Math.cos(ang) * 2.15, 0.42, Math.sin(ang) * 2.15);
+      rootArch.rotation.z = Math.sin(ang) * 1.15;
+      rootArch.rotation.x = Math.cos(ang) * 1.15;
       greatWillowGroup.add(rootArch);
     });
 
-    // Weeping Great Canopy
-    const greatLeafMat = new THREE.MeshStandardMaterial({
-      color: 0x2e183a, // deep royal midnight violet
-      roughness: 0.88,
-      emissive: 0x160820,
-      emissiveIntensity: 0.35
-    });
-
-    [
-      { y: 8.8, r: 3.8, h: 3.5 },
-      { y: 7.2, r: 4.9, h: 3.2 },
-      { y: 5.6, r: 4.2, h: 2.8 }
-    ].forEach(glayer => {
-      const gFoliage = new THREE.Mesh(new THREE.ConeGeometry(glayer.r, glayer.h, 8), greatLeafMat);
-      gFoliage.position.y = glayer.y;
-      gFoliage.castShadow = true;
-      greatWillowGroup.add(gFoliage);
-    });
-
     // Ambient Ethereal Core Glow of the Great Willow
-    const greatWillowLight = new THREE.PointLight(0xaa33ff, 3.2, 22);
-    greatWillowLight.position.set(0, 4.0, 0);
+    const greatWillowLight = new THREE.PointLight(0xaa33ff, 3.4, 24);
+    greatWillowLight.position.set(0, 4.2, 0.6);
     greatWillowGroup.add(greatWillowLight);
 
     this.blackWillowForestGroup.add(greatWillowGroup);
@@ -3046,7 +3055,7 @@ export class Oakhaven3DExperience {
     this.sisterAltarGroup = new THREE.Group();
     this.sisterAltarGroup.position.set(0, 0, -155);
 
-    const altarSlateMat = new THREE.MeshStandardMaterial({ color: 0x1e1e24, roughness: 0.85 });
+    const altarSlateMat = stoneArchMat;
     // Circular dais
     const dais = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.9, 0.45, 18), altarSlateMat);
     dais.position.y = 0.22;
@@ -3273,36 +3282,39 @@ export class Oakhaven3DExperience {
     this.belltowerGroup = new THREE.Group();
     this.belltowerGroup.position.set(0, 0, -202);
 
+    const foundryBrickTex = GothicMaterialLibrary3D.getHD2DTexture('hd2d_foundry_brick_bronze', 6, 6);
+    const plankTex = GothicMaterialLibrary3D.getHD2DTexture('hd2d_wood_planks', 1, 3);
     const stoneBump = GothicMaterialLibrary3D.getSurfaceTexture('gothic_stone', 4, 4);
     const woodBump = GothicMaterialLibrary3D.getSurfaceTexture('charred_wood', 2, 4);
     const metalBump = GothicMaterialLibrary3D.getSurfaceTexture('forged_metal', 2, 2);
 
     const stoneFloorMat = new THREE.MeshStandardMaterial({
-      color: 0x221e28,
-      roughness: 0.88,
+      color: 0xc8bcc8,
+      ...(foundryBrickTex ? { map: foundryBrickTex } : { color: 0x221e28 }),
+      roughness: 0.86,
       ...(stoneBump ? { bumpMap: stoneBump, bumpScale: 0.06 } : {})
     });
     const woodBeamMat = new THREE.MeshStandardMaterial({
-      color: 0x3d2719,
+      color: 0xb89c82,
+      ...(plankTex ? { map: plankTex } : { color: 0x3d2719 }),
       roughness: 0.85,
       ...(woodBump ? { bumpMap: woodBump, bumpScale: 0.05 } : {})
     });
     const bronzeMat = new THREE.MeshStandardMaterial({
-      color: 0x8b6508,
-      metalness: 0.85,
-      roughness: 0.35,
+      color: 0x9c7218,
+      metalness: 0.86,
+      roughness: 0.32,
       ...(metalBump ? { bumpMap: metalBump, bumpScale: 0.04 } : {})
     });
-    const ironBarMat = new THREE.MeshStandardMaterial({ color: 0x1a1a20, metalness: 0.9, roughness: 0.3 });
     const saltMat = new THREE.MeshStandardMaterial({ color: 0xf5f5fa, roughness: 0.4, emissive: 0x222233 });
 
-    // 1. Circular Stone Platform
+    // 1. Circular Stone Platform (HD-2D foundry brick & bronze trim)
     const platform = new THREE.Mesh(new THREE.CylinderGeometry(14, 15, 0.8, 24), stoneFloorMat);
     platform.position.y = -0.4;
     platform.receiveShadow = true;
     this.belltowerGroup.add(platform);
 
-    // 2. Timber Scaffolding (4 upright posts & crossbeams)
+    // 2. Timber Scaffolding (4 upright posts & crossbeams framing `landmark_bronze_bell` prop_bronze_bell.png!)
     const postPositions = [
       { x: -3.5, z: -3.5 },
       { x: 3.5, z: -3.5 },
@@ -3316,7 +3328,7 @@ export class Oakhaven3DExperience {
       this.belltowerGroup.add(post);
     });
 
-    // Crossbeams connecting posts at top
+    // Crossbeams + central bronze yoke supporting the animated pixel-art Bronze Bell (`prop_bronze_bell.png` at y=6.4)
     const beam1 = new THREE.Mesh(new THREE.BoxGeometry(7.5, 0.4, 0.4), woodBeamMat);
     beam1.position.set(0, 8.8, -3.5);
     const beam2 = new THREE.Mesh(new THREE.BoxGeometry(7.5, 0.4, 0.4), woodBeamMat);
@@ -3325,17 +3337,9 @@ export class Oakhaven3DExperience {
     beam3.position.set(-3.5, 8.8, 0);
     const beam4 = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 7.5), woodBeamMat);
     beam4.position.set(3.5, 8.8, 0);
-    this.belltowerGroup.add(beam1, beam2, beam3, beam4);
-
-    // 3. Giant Bronze Bell of the Inquisitorial Holy Office
-    const bellGroup = new THREE.Group();
-    bellGroup.position.set(0, 6.2, 0);
-    const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 2.0, 2.5, 16), bronzeMat);
-    bell.castShadow = true;
-    const clapper = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.22, 1.8, 8), ironBarMat);
-    clapper.position.y = -0.6;
-    bellGroup.add(bell, clapper);
-    this.belltowerGroup.add(bellGroup);
+    const bellYokeBeam = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.36, 0.36), bronzeMat);
+    bellYokeBeam.position.set(0, 8.2, 0);
+    this.belltowerGroup.add(beam1, beam2, beam3, beam4, bellYokeBeam);
 
     // 4. Sub-sector 2A: Ruinas del Granero del Sur Quemado (world z: -187..-194, x: 2.2..5.4 -> local z: +15..+8)
     const charredBeamMat = new THREE.MeshStandardMaterial({ color: 0x1c1310, roughness: 0.96 });
@@ -3413,61 +3417,49 @@ export class Oakhaven3DExperience {
       this.belltowerGroup.add(ribbon);
     });
 
-    // Celda de Sal de Elowen (Octagonal Iron Cage elevated at x: -5.0, y: 2.8, z: 0 -> world (-5.0, 2.8, -202))
+    // Celda de Sal de Elowen Dais (supports unobstructed `landmark_salt_cage` prop_salt_cage_elowen.png at (-5.0, 4.2, -202))
     const cellGroup = new THREE.Group();
     cellGroup.position.set(-5.0, 2.8, 0);
 
-    // Cage base & Salt Floor
-    const cellBase = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 2.0, 0.25, 8), stoneFloorMat);
-    cellBase.position.y = 0.12;
+    const cellBase = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.95, 0.22, 8), stoneFloorMat);
+    cellBase.position.y = 0.11;
     cellGroup.add(cellBase);
 
-    const saltBed = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.7, 0.1, 8), saltMat);
-    saltBed.position.y = 0.26;
+    const saltBed = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.6, 0.08, 8), saltMat);
+    saltBed.position.y = 0.24;
     cellGroup.add(saltBed);
 
-    // Cage Bars (8 vertical iron bars)
-    for (let i = 0; i < 8; i++) {
-      const angle = (i / 8) * Math.PI * 2;
-      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.4, 6), ironBarMat);
-      bar.position.set(Math.cos(angle) * 1.6, 1.3, Math.sin(angle) * 1.6);
-      cellGroup.add(bar);
-    }
-
-    // Carved Willow Bird (Pájaro de Madera de Sauce) on a small wooden pedestal
+    // Carved Willow Bird (Pájaro de Madera de Sauce) glowing aura
     this.willowBirdMesh = new THREE.Group();
     this.willowBirdMesh.position.set(0, 0.65, 0);
-    const birdMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.8, roughness: 0.3 });
-    const birdBody = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.35, 6), birdMat);
-    birdBody.rotation.x = Math.PI / 2;
-    const birdWings = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.03, 0.16), birdMat);
-    birdWings.position.y = 0.05;
-    this.willowBirdMesh.add(birdBody, birdWings);
-
-    const birdLight = new THREE.PointLight(0xffd700, 1.8, 4);
+    const birdLight = new THREE.PointLight(0xffd700, 1.8, 4.5);
     birdLight.position.y = 0.3;
     this.willowBirdMesh.add(birdLight);
     cellGroup.add(this.willowBirdMesh);
 
     this.belltowerGroup.add(cellGroup);
 
-    // 5. The Great Bronze Crucible Furnace (Gran Horno del Crisol at x: 0, z: -12)
+    // 5. The Great Bronze Crucible Furnace Hearth (supports unobstructed `landmark_crucible_furnace` prop_crucible_furnace.png at z = -214!)
     const crucibleFurnaceGroup = new THREE.Group();
     crucibleFurnaceGroup.position.set(0, 0, -12);
 
-    const crucibleCauldron = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 1.8, 2.6, 16), ironBarMat);
-    crucibleCauldron.position.y = 1.3;
-    crucibleCauldron.castShadow = true;
-    crucibleFurnaceGroup.add(crucibleCauldron);
+    const cruciblePlinth = new THREE.Mesh(new THREE.CylinderGeometry(2.25, 2.55, 0.44, 12), stoneFloorMat);
+    cruciblePlinth.position.y = 0.22;
+    cruciblePlinth.castShadow = true;
+    crucibleFurnaceGroup.add(cruciblePlinth);
 
-    // Glowing Molten Slag Pool
-    const slagMat = new THREE.MeshBasicMaterial({ color: 0xff4400 });
-    const slagPool = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.1, 0.15, 16), slagMat);
-    slagPool.position.y = 2.45;
+    const slagMat = new THREE.MeshStandardMaterial({
+      color: 0x3b1005,
+      emissive: 0xff4400,
+      emissiveIntensity: 1.1,
+      roughness: 0.85
+    });
+    const slagPool = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 1.9, 0.08, 12), slagMat);
+    slagPool.position.y = 0.45;
     crucibleFurnaceGroup.add(slagPool);
 
-    this.crucibleSlagLight = new THREE.PointLight(0xff5511, 4.0, 18);
-    this.crucibleSlagLight.position.set(0, 3.2, 0);
+    this.crucibleSlagLight = new THREE.PointLight(0xff5511, 4.2, 18);
+    this.crucibleSlagLight.position.set(0, 2.8, 0.6);
     crucibleFurnaceGroup.add(this.crucibleSlagLight);
 
     this.belltowerGroup.add(crucibleFurnaceGroup);
@@ -3531,16 +3523,21 @@ export class Oakhaven3DExperience {
     this.greatStoneBridgeGroup = new THREE.Group();
     this.greatStoneBridgeGroup.position.set(0, 0, -255);
 
+    const bridgeWetTex = GothicMaterialLibrary3D.getHD2DTexture('hd2d_bridge_ashlar_wet', 4, 16);
+    const bridgeWoodTex = GothicMaterialLibrary3D.getHD2DTexture('hd2d_wood_planks', 1, 2);
     const bridgeStoneBump = GothicMaterialLibrary3D.getSurfaceTexture('gothic_stone', 3, 12);
     const bridgeWoodBump = GothicMaterialLibrary3D.getSurfaceTexture('charred_wood', 2, 2);
     const graniteMat = new THREE.MeshStandardMaterial({
-      color: 0x38353d,
-      roughness: 0.88,
+      color: 0xc8d0de,
+      ...(bridgeWetTex ? { map: bridgeWetTex } : { color: 0x38353d }),
+      roughness: 0.84,
+      metalness: 0.14,
       ...(bridgeStoneBump ? { bumpMap: bridgeStoneBump, bumpScale: 0.065 } : {})
     });
     const woodCrossMat = new THREE.MeshStandardMaterial({
-      color: 0x2b1c11,
-      roughness: 0.92,
+      color: 0xb89c82,
+      ...(bridgeWoodTex ? { map: bridgeWoodTex } : { color: 0x2b1c11 }),
+      roughness: 0.9,
       ...(bridgeWoodBump ? { bumpMap: bridgeWoodBump, bumpScale: 0.05 } : {})
     });
     const ironMat = new THREE.MeshStandardMaterial({ color: 0x1f1f24, metalness: 0.8, roughness: 0.35 });
@@ -3781,15 +3778,24 @@ export class Oakhaven3DExperience {
     this.londiniumCitadelGroup = new THREE.Group();
     this.londiniumCitadelGroup.position.set(0, 0, -320);
 
+    const gildedMarbleTex = GothicMaterialLibrary3D.getHD2DTexture('hd2d_londinium_gilded_marble', 4, 12);
+    const colMarbleTex = GothicMaterialLibrary3D.getHD2DTexture('hd2d_londinium_gilded_marble', 1, 3);
     const marbleBump = GothicMaterialLibrary3D.getSurfaceTexture('veined_marble', 4, 10);
     const goldBump = GothicMaterialLibrary3D.getSurfaceTexture('forged_metal', 2, 2);
     const velvetBump = GothicMaterialLibrary3D.getSurfaceTexture('woven_cloth', 3, 3);
 
     const marbleMat = new THREE.MeshStandardMaterial({
-      color: 0xf5f5ff,
-      roughness: 0.18,
-      metalness: 0.12,
+      color: 0xf6f2ff,
+      ...(gildedMarbleTex ? { map: gildedMarbleTex } : {}),
+      roughness: 0.22,
+      metalness: 0.14,
       ...(marbleBump ? { bumpMap: marbleBump, bumpScale: 0.035 } : {})
+    });
+    const colMarbleMat = new THREE.MeshStandardMaterial({
+      color: 0xf6f2ff,
+      ...(colMarbleTex ? { map: colMarbleTex } : {}),
+      roughness: 0.24,
+      metalness: 0.14
     });
     const goldMat = new THREE.MeshStandardMaterial({
       color: 0xd4af37,
@@ -3802,18 +3808,19 @@ export class Oakhaven3DExperience {
       roughness: 0.7,
       ...(velvetBump ? { bumpMap: velvetBump, bumpScale: 0.035 } : {})
     });
+    void velvetMat;
     const mirrorMat = new THREE.MeshStandardMaterial({ color: 0xd8e8f8, metalness: 0.95, roughness: 0.05 });
 
-    // 1. Polished White Marble Floor
+    // 1. Polished HD-2D Gilded Palace Marble Floor
     const floor = new THREE.Mesh(new THREE.BoxGeometry(16, 0.8, 48), marbleMat);
     floor.position.y = -0.4;
     floor.receiveShadow = true;
     this.londiniumCitadelGroup.add(floor);
 
-    // 2. Colonnade of 10 Classical Columns
+    // 2. Colonnade of 10 Classical Gilded-Marble Columns
     [-6.8, 6.8].forEach(xPos => {
       [-18, -9, 0, 9, 18].forEach(zPos => {
-        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 6.5, 16), marbleMat);
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 6.5, 16), colMarbleMat);
         col.position.set(xPos, 2.85, zPos);
         col.castShadow = true;
         const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.45, 0.4, 16), goldMat);
@@ -3831,29 +3838,22 @@ export class Oakhaven3DExperience {
       this.londiniumCitadelGroup.add(mirrorFrame, mirrorGlass);
     });
 
-    // 4. Astral Throne of Rex Malphas (Salón del Trono Astral at z: -16)
+    // 4. Three-Tiered Gilded Marble Dais supporting `landmark_astral_throne` (`prop_astral_throne.png` at z = -336!)
     const throneGroup = new THREE.Group();
     throneGroup.position.set(0, 0, -16);
 
-    // Three-tiered Marble Dais
     [
       { r: 3.2, h: 0.3, y: 0.15 },
       { r: 2.4, h: 0.3, y: 0.45 },
       { r: 1.6, h: 0.3, y: 0.75 }
     ].forEach(t => {
-      const step = new THREE.Mesh(new THREE.CylinderGeometry(t.r, t.r + 0.2, t.h, 16), marbleMat);
+      const step = new THREE.Mesh(new THREE.CylinderGeometry(t.r, t.r + 0.2, t.h, 16), colMarbleMat);
       step.position.y = t.y;
-      throneGroup.add(step);
+      const goldRim = new THREE.Mesh(new THREE.TorusGeometry(t.r + 0.08, 0.035, 6, 24), goldMat);
+      goldRim.rotation.x = Math.PI / 2;
+      goldRim.position.y = t.y + t.h * 0.5;
+      throneGroup.add(step, goldRim);
     });
-
-    // Golden Throne with Crimson Velvet
-    const throneBase = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.8, 1.0), goldMat);
-    throneBase.position.y = 1.3;
-    const seatVelvet = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.1, 0.8), velvetMat);
-    seatVelvet.position.set(0, 1.75, 0);
-    const throneBack = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.0, 0.15), goldMat);
-    throneBack.position.set(0, 2.3, -0.45);
-    throneGroup.add(throneBase, seatVelvet, throneBack);
 
     this.londiniumCitadelGroup.add(throneGroup);
 
@@ -3984,10 +3984,27 @@ export class Oakhaven3DExperience {
     this.invertedCathedralGroup = new THREE.Group();
     this.invertedCathedralGroup.position.set(0, 0, -385);
 
-    const obsidianMat = new THREE.MeshStandardMaterial({ color: 0x120c18, roughness: 0.85, metalness: 0.2 });
-    const whiteAlabasterMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2, emissive: 0x334455, emissiveIntensity: 0.3 });
+    const abyssObsidianTex = GothicMaterialLibrary3D.getHD2DTexture('hd2d_abyssal_cathedral_obsidian', 5, 14);
+    const astralMarbleTex = GothicMaterialLibrary3D.getHD2DTexture('hd2d_londinium_gilded_marble', 2, 1);
+    const stainedGlassTex = GothicMaterialLibrary3D.getHD2DTexture('stained_glass', 1, 1);
+    const obsidianBump = GothicMaterialLibrary3D.getSurfaceTexture('carved_obsidian', 4, 10);
 
-    // 1. Floating Obsidian Platform
+    const obsidianMat = new THREE.MeshStandardMaterial({
+      color: 0xd0c4e8,
+      ...(abyssObsidianTex ? { map: abyssObsidianTex } : { color: 0x120c18 }),
+      ...(obsidianBump ? { bumpMap: obsidianBump, bumpScale: 0.06 } : {}),
+      roughness: 0.78,
+      metalness: 0.28
+    });
+    const whiteAlabasterMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      ...(astralMarbleTex ? { map: astralMarbleTex } : {}),
+      roughness: 0.22,
+      emissive: 0x334455,
+      emissiveIntensity: 0.3
+    });
+
+    // 1. Floating Runic Obsidian Platform
     const platform = new THREE.Mesh(new THREE.BoxGeometry(18, 1.0, 50), obsidianMat);
     platform.position.y = -0.5;
     platform.receiveShadow = true;
@@ -4003,23 +4020,30 @@ export class Oakhaven3DExperience {
       });
     });
 
-    // 3. Stained Glass Windows of the Nine Witches (Hovering around perimeter)
-    const glassColors = [0x00e5ff, 0xff007f, 0xffaa00, 0x00ff88, 0x9933ff, 0xff3344, 0x33ccff, 0xffdd44, 0xe056fd];
+    // 3. Stained Glass Rose Windows of the Nine Witches (Hovering around perimeter)
+    const glassColors = [0x66f0ff, 0xff55aa, 0xffcc55, 0x66ffaa, 0xbb66ff, 0xff6677, 0x77ddff, 0xffe477, 0xe888ff];
     glassColors.forEach((colorHex, idx) => {
       const angle = (idx / 9) * Math.PI * 2;
-      const glassMat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.75, side: THREE.DoubleSide });
+      const glassMat = new THREE.MeshBasicMaterial({
+        color: colorHex,
+        ...(stainedGlassTex ? { map: stainedGlassTex } : {}),
+        transparent: true,
+        opacity: 0.85,
+        side: THREE.DoubleSide
+      });
       const glass = new THREE.Mesh(new THREE.BoxGeometry(1.6, 3.2, 0.08), glassMat);
       glass.position.set(Math.cos(angle) * 8.5, 2.5, Math.sin(angle) * 16.0);
       glass.rotation.y = angle;
       this.invertedCathedralGroup.add(glass);
     });
 
-    // 3b. Floating Marble Slabs ascending progressively toward the Communion Altar & Black Sun (+2.4m)
+    // 3b. Floating Astral Marble Slabs ascending progressively toward the Communion Altar & Black Sun (+2.4m)
     const floatingMarbleMat = new THREE.MeshStandardMaterial({
-      color: 0xdce4f5,
+      color: 0xe6ecff,
+      ...(astralMarbleTex ? { map: astralMarbleTex } : {}),
       emissive: 0x3b2266,
-      emissiveIntensity: 0.35,
-      roughness: 0.3
+      emissiveIntensity: 0.32,
+      roughness: 0.28
     });
     const slabEdgeMat = new THREE.MeshBasicMaterial({ color: 0x88eeff, transparent: true, opacity: 0.65 });
     for (let i = 0; i < 8; i++) {
@@ -16428,8 +16452,19 @@ export class Oakhaven3DExperience {
       { id: 'landmark_bronze_bell', x: 0, y: 6.4, z: -202, w: 3.2, h: 3.2, url: '/assets/props/prop_bronze_bell.png', frames: 6, fps: 8, loop: true },
       { id: 'landmark_crucible_furnace', x: 0, y: 2.2, z: -214, w: 4.2, h: 4.2, url: '/assets/props/prop_crucible_furnace.png', frames: 6, fps: 8, loop: true },
       { id: 'landmark_prisoner_wagon', x: -4.2, y: 1.4, z: -260, w: 3.6, h: 2.25, url: '/assets/props/prop_prisoner_wagon.png', frames: 4, fps: 6, loop: true },
-      { id: 'landmark_astral_throne', x: 0, y: 2.3, z: -338, w: 4.2, h: 4.2, url: '/assets/props/prop_astral_throne.png', frames: 6, fps: 8, loop: true },
-      { id: 'landmark_communion_altar', x: 0, y: 1.7, z: -395, w: 2.8, h: 2.8, url: '/assets/props/prop_communion_altar_dawn.png', frames: 6, fps: 8, loop: true }
+      { id: 'landmark_astral_throne', x: 0, y: 2.85, z: -336, w: 4.2, h: 4.2, url: '/assets/props/prop_astral_throne.png', frames: 6, fps: 8, loop: true },
+      {
+        id: 'landmark_communion_altar',
+        x: 0,
+        y: computeWorldTerrainHeight('inverted_cathedral', 0, -378) + 1.55,
+        z: -378,
+        w: 2.8,
+        h: 2.8,
+        url: '/assets/props/prop_communion_altar_dawn.png',
+        frames: 6,
+        fps: 8,
+        loop: true
+      }
     ];
 
     landmarkProps.forEach(lp => {

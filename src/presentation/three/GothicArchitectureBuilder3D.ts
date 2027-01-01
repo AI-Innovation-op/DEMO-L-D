@@ -251,12 +251,14 @@ export class GothicArchitectureBuilder3D {
    * and 6 animated forge torches.
    */
   public enhanceBelltowerAct2(belltowerGroup: THREE.Group): void {
+    const foundryTex = GothicMaterialLibrary3D.getHD2DTexture('hd2d_foundry_brick_bronze', 2, 4);
     const stoneBump = GothicMaterialLibrary3D.getSurfaceTexture('gothic_stone', 2, 4);
     const metalBump = GothicMaterialLibrary3D.getSurfaceTexture('forged_metal', 2, 2);
 
     const stoneMat = new THREE.MeshStandardMaterial({
-      color: 0x2c2633,
-      roughness: 0.88,
+      color: 0xc8bcc8,
+      ...(foundryTex ? { map: foundryTex } : { color: 0x2c2633 }),
+      roughness: 0.86,
       ...(stoneBump ? { bumpMap: stoneBump, bumpScale: 0.06 } : {})
     });
     const bronzeMat = new THREE.MeshStandardMaterial({
@@ -343,12 +345,14 @@ export class GothicArchitectureBuilder3D {
    * 6 wind-rippled crimson/gold Alaric banners, and animated brazier flames.
    */
   public enhanceGreatStoneBridgeAct3(bridgeGroup: THREE.Group): void {
+    const bridgeTex = GothicMaterialLibrary3D.getHD2DTexture('hd2d_bridge_ashlar_wet', 2, 4);
     const stoneBump = GothicMaterialLibrary3D.getSurfaceTexture('gothic_stone', 3, 6);
     const clothBump = GothicMaterialLibrary3D.getSurfaceTexture('woven_cloth', 2, 4);
 
     const stoneMat = new THREE.MeshStandardMaterial({
-      color: 0x32303a,
-      roughness: 0.9,
+      color: 0xc4ccd9,
+      ...(bridgeTex ? { map: bridgeTex } : { color: 0x32303a }),
+      roughness: 0.86,
       ...(stoneBump ? { bumpMap: stoneBump, bumpScale: 0.065 } : {})
     });
     const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.9, roughness: 0.25 });
@@ -436,6 +440,7 @@ export class GothicArchitectureBuilder3D {
    * a colossal rotating Golden Solar Rose Astrolabe behind Rex Malphas's throne, and gilded candelabra.
    */
   public enhanceLondiniumCitadelAct4(citadelGroup: THREE.Group): void {
+    const gildedMarbleTex = GothicMaterialLibrary3D.getHD2DTexture('hd2d_londinium_gilded_marble', 2, 2);
     const glassTex = GothicMaterialLibrary3D.getSurfaceTexture('stained_glass', 1, 2);
     const clothBump = GothicMaterialLibrary3D.getSurfaceTexture('woven_cloth', 2, 16);
     const goldBump = GothicMaterialLibrary3D.getSurfaceTexture('forged_metal', 2, 2);
@@ -447,7 +452,8 @@ export class GothicArchitectureBuilder3D {
       ...(goldBump ? { bumpMap: goldBump, bumpScale: 0.04 } : {})
     });
     const marbleRibMat = new THREE.MeshStandardMaterial({
-      color: 0xe8e4f5,
+      color: 0xf4f0ff,
+      ...(gildedMarbleTex ? { map: gildedMarbleTex } : {}),
       roughness: 0.28,
       metalness: 0.14
     });
@@ -517,13 +523,15 @@ export class GothicArchitectureBuilder3D {
    * white alabaster sanctuary pillars flanking the Communion Altar, and 8 levitating abyssal monoliths.
    */
   public enhanceInvertedCathedralAct5(cathedralGroup: THREE.Group): void {
+    const abyssObsidianTex = GothicMaterialLibrary3D.getHD2DTexture('hd2d_abyssal_cathedral_obsidian', 2, 4);
     const obsidianBump = GothicMaterialLibrary3D.getSurfaceTexture('carved_obsidian', 3, 6);
     const glassTex = GothicMaterialLibrary3D.getSurfaceTexture('stained_glass', 1, 1);
 
     const carvedObsidianMat = new THREE.MeshStandardMaterial({
-      color: 0x1b1228,
-      roughness: 0.75,
-      metalness: 0.3,
+      color: 0xd0c4e8,
+      ...(abyssObsidianTex ? { map: abyssObsidianTex } : { color: 0x1b1228 }),
+      roughness: 0.72,
+      metalness: 0.32,
       ...(obsidianBump ? { bumpMap: obsidianBump, bumpScale: 0.075 } : {})
     });
     const neonTrimMat = new THREE.MeshBasicMaterial({ color: 0xff2299 });
