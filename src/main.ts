@@ -214,4 +214,13 @@ window.addEventListener('DOMContentLoaded', () => {
       launch3DPrototype();
     }, 550);
   }
+
+  // Support live same-page #3d hash navigation & browser Back/Forward without requiring a reload
+  window.addEventListener('hashchange', () => {
+    if (window.location.hash === '#3d' && !three3dExperience) {
+      launch3DPrototype();
+    } else if (window.location.hash !== '#3d' && three3dExperience) {
+      exit3DPrototype(false);
+    }
+  });
 });
