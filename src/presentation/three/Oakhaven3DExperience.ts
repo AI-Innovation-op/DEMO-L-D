@@ -770,63 +770,60 @@ export class Oakhaven3DExperience {
     this.scene.add(this.playerAmbientFollowLight);
 
     // Great Pyre at the end of the street (Z = -22)
-    const pyreLight = new THREE.PointLight(0xff5511, 5.5, 34);
-    pyreLight.position.set(0, 3, -22);
+    // Sculpted HD-2D stone hearth + charred timber logs + glowing ember coal bed
+    // leaving Kevin's animated `prop_great_pyre.png` billboard completely unobstructed!
+    const pyreLight = new THREE.PointLight(0xff5511, 5.8, 36);
+    pyreLight.position.set(0, 3.2, -22);
     this.scene.add(pyreLight);
     this.pyreLightRef = pyreLight;
 
-    // Pyre mesh (glowing fire pit)
-    const pyreGeo = new THREE.CylinderGeometry(2, 2.6, 1.5, 8);
-    const pyreMat = new THREE.MeshStandardMaterial({ color: 0x2c1610, roughness: 0.85 });
-    const pyreMesh = new THREE.Mesh(pyreGeo, pyreMat);
-    pyreMesh.position.set(0, 0.75, -22);
-    pyreMesh.castShadow = true;
-    pyreMesh.receiveShadow = true;
-    this.scene.add(pyreMesh);
+    const pyreStoneTex = GothicMaterialLibrary3D.getHD2DTexture('hd2d_mossy_stone', 3, 1);
+    const pyreStoneBump = GothicMaterialLibrary3D.getSurfaceTexture('gothic_stone', 3, 1);
+    const pyreBarkTex = GothicMaterialLibrary3D.getHD2DTexture('hd2d_oak_bark', 1, 2);
 
-    const flameCore = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(1.2),
-      new THREE.MeshBasicMaterial({ color: 0xff8811 })
+    const pyreHearthMat = new THREE.MeshStandardMaterial({
+      color: 0xbcb6c8,
+      ...(pyreStoneTex ? { map: pyreStoneTex } : { color: 0x362f42 }),
+      ...(pyreStoneBump ? { bumpMap: pyreStoneBump, bumpScale: 0.06 } : {}),
+      roughness: 0.9
+    });
+    const pyreHearth = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 2.55, 0.52, 8), pyreHearthMat);
+    pyreHearth.position.set(0, 0.26, -22);
+    pyreHearth.castShadow = true;
+    pyreHearth.receiveShadow = true;
+    this.scene.add(pyreHearth);
+
+    // Subtle dark charred-ash pit inside the octagonal stone hearth (lets prop_great_pyre.png logs & flames shine cleanly)
+    const emberBed = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.52, 1.62, 0.08, 8),
+      new THREE.MeshStandardMaterial({
+        color: 0x1f0d09,
+        ...(pyreBarkTex ? { map: pyreBarkTex } : {}),
+        emissive: 0x8f2806,
+        emissiveIntensity: 0.55,
+        roughness: 0.95
+      })
     );
-    flameCore.position.set(0, 2.2, -22);
-    this.scene.add(flameCore);
+    emberBed.position.set(0, 0.52, -22);
+    this.scene.add(emberBed);
   }
 
   // =========================================================================
-  // STREET ENVIRONMENT (OAKHAVEN COBBLESTONES & COTTAGES)
+  // STREET ENVIRONMENT (OAKHAVEN HD-2D COBBLESTONES & TUDOR GOTHIC COTTAGES)
   // =========================================================================
   private createStreetEnvironment(): void {
-    // 1. Cobblestone Ground with procedural texture canvas
-    const canvas = document.createElement('canvas');
-    canvas.width = 512;
-    canvas.height = 512;
-    const ctx = canvas.getContext('2d')!;
-    ctx.fillStyle = '#282338';
-    ctx.fillRect(0, 0, 512, 512);
-
-    // Stone tiles pattern
-    ctx.strokeStyle = '#544872';
-    ctx.lineWidth = 3;
-    const tileSize = 64;
-    for (let y = 0; y < 512; y += tileSize) {
-      const offsetX = (y / tileSize) % 2 === 0 ? 0 : 32;
-      for (let x = -32; x < 544; x += tileSize) {
-        ctx.fillStyle = (x + y) % 128 === 0 ? '#3a3250' : '#2c263e';
-        ctx.fillRect(x + offsetX + 2, y + 2, tileSize - 4, tileSize - 4);
-        ctx.strokeRect(x + offsetX, y, tileSize, tileSize);
-      }
-    }
-
-    const groundTex = new THREE.CanvasTexture(canvas);
-    groundTex.wrapS = THREE.RepeatWrapping;
-    groundTex.wrapT = THREE.RepeatWrapping;
-    groundTex.repeat.set(6, 18);
+    // 1. Crisp HD-2D Moonlit Cobblestone Street + Raised Mossy Stone Curbs
+    const groundTex = GothicMaterialLibrary3D.getHD2DTexture('hd2d_cobblestone_street', 6, 18);
+    const groundBump = GothicMaterialLibrary3D.getSurfaceTexture('cobblestone', 6, 18);
+    const curbStoneTex = GothicMaterialLibrary3D.getHD2DTexture('hd2d_mossy_stone', 18, 1);
 
     const groundGeo = new THREE.PlaneGeometry(16, 50);
     const groundMat = new THREE.MeshStandardMaterial({
-      map: groundTex,
-      roughness: 0.85,
-      metalness: 0.15
+      color: 0xd8d2e8,
+      ...(groundTex ? { map: groundTex } : { color: 0x282338 }),
+      ...(groundBump ? { bumpMap: groundBump, bumpScale: 0.055 } : {}),
+      roughness: 0.88,
+      metalness: 0.14
     });
     const ground = new THREE.Mesh(groundGeo, groundMat);
     ground.rotation.x = -Math.PI / 2;
@@ -834,50 +831,153 @@ export class Oakhaven3DExperience {
     ground.receiveShadow = true;
     this.scene.add(ground);
 
-    // 2. Gothic Wooden & Stone Houses along the street (leaving East open at z = 5 for Old Oak Hill path)
-    const houseMat = new THREE.MeshStandardMaterial({ color: 0x362c4c, roughness: 0.85 });
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0x241c38, roughness: 0.7 });
-    const woodTrimMat = new THREE.MeshStandardMaterial({ color: 0x62442c, roughness: 0.75 });
-    const windowGlowMat = new THREE.MeshBasicMaterial({ color: 0xff9933 });
+    // Raised stone street curbs lining both sides of Oakhaven road
+    const curbMat = new THREE.MeshStandardMaterial({
+      color: 0xc2bccf,
+      ...(curbStoneTex ? { map: curbStoneTex } : { color: 0x3a344a }),
+      roughness: 0.9
+    });
+    [-5.15, 5.15].forEach(cx => {
+      if (cx > 0) {
+        // Leave eastern opening at z = 2.6..7.6 for the Colina del Viejo Roble trail
+        const northCurb = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.16, 26), curbMat);
+        northCurb.position.set(cx, 0.08, -10.5);
+        northCurb.receiveShadow = true;
+        const southCurb = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.16, 9), curbMat);
+        southCurb.position.set(cx, 0.08, 12.2);
+        southCurb.receiveShadow = true;
+        this.scene.add(northCurb, southCurb);
+      } else {
+        const westCurb = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.16, 40), curbMat);
+        westCurb.position.set(cx, 0.08, -3.5);
+        westCurb.receiveShadow = true;
+        this.scene.add(westCurb);
+      }
+    });
 
+    // 2. Textured HD-2D Tudor Gothic Cottages along the street (leaving East open at z = 5 for Old Oak Hill path)
+    const tudorTex = GothicMaterialLibrary3D.getHD2DTexture('hd2d_tudor_facade', 1, 1);
+    const tudorBump = GothicMaterialLibrary3D.getSurfaceTexture('gothic_stone', 2, 2);
+    const slateTex = GothicMaterialLibrary3D.getHD2DTexture('hd2d_slate_roof', 2, 2);
+    const slateBump = GothicMaterialLibrary3D.getSurfaceTexture('cobblestone', 2, 2);
+    const barkTex = GothicMaterialLibrary3D.getHD2DTexture('hd2d_oak_bark', 1, 2);
+    const windowTex = GothicMaterialLibrary3D.getHD2DTexture('hd2d_leaded_window', 1, 1);
+    const doorTex = GothicMaterialLibrary3D.getHD2DTexture('hd2d_cottage_door', 1, 1);
+    const chimneyTex = GothicMaterialLibrary3D.getHD2DTexture('hd2d_mossy_stone', 1, 2);
+
+    const houseMat = new THREE.MeshStandardMaterial({
+      color: 0xd9d2e8,
+      ...(tudorTex ? { map: tudorTex } : { color: 0x362c4c }),
+      ...(tudorBump ? { bumpMap: tudorBump, bumpScale: 0.05 } : {}),
+      roughness: 0.88
+    });
+    const roofMat = new THREE.MeshStandardMaterial({
+      color: 0xd5cee8,
+      ...(slateTex ? { map: slateTex } : { color: 0x241c38 }),
+      ...(slateBump ? { bumpMap: slateBump, bumpScale: 0.05 } : {}),
+      roughness: 0.78
+    });
+    const woodTrimMat = new THREE.MeshStandardMaterial({
+      color: 0x9c7656,
+      ...(barkTex ? { map: barkTex } : { color: 0x4d3320 }),
+      roughness: 0.84
+    });
+    const windowGlowMat = new THREE.MeshStandardMaterial({
+      color: 0xfff3cc,
+      ...(windowTex ? { map: windowTex, emissiveMap: windowTex } : {}),
+      emissive: 0xffa638,
+      emissiveIntensity: 1.15,
+      roughness: 0.45
+    });
+    const doorMat = new THREE.MeshStandardMaterial({
+      color: 0xd8c8b8,
+      ...(doorTex ? { map: doorTex } : { color: 0x382317 }),
+      roughness: 0.88
+    });
+    const chimneyMat = new THREE.MeshStandardMaterial({
+      color: 0xbcb6c8,
+      ...(chimneyTex ? { map: chimneyTex } : { color: 0x342f40 }),
+      roughness: 0.92
+    });
+
+    let houseIdx = 0;
     for (let z = 12; z >= -24; z -= 7) {
       [-7.5, 7.5].forEach(sideX => {
         // Leave eastern archway open at z = 5 so the stone-and-moss trail climbs up to Colina del Viejo Roble
         if (sideX > 0 && Math.abs(z - 5) <= 3.6) return;
 
+        houseIdx++;
+        const hHeight = 4.7 + (houseIdx % 3) * 0.45;
+        const faceSign = sideX < 0 ? 1 : -1;
+        const streetFaceX = faceSign * 2.28;
+
         const houseGroup = new THREE.Group();
         houseGroup.position.set(sideX, 0, z);
 
-        // Main body
-        const hBody = new THREE.Mesh(new THREE.BoxGeometry(4.5, 5, 5.5), houseMat);
-        hBody.position.y = 2.5;
+        // Main Tudor half-timbered body
+        const hBody = new THREE.Mesh(new THREE.BoxGeometry(4.5, hHeight, 5.6), houseMat);
+        hBody.position.y = hHeight * 0.5;
         hBody.castShadow = true;
         hBody.receiveShadow = true;
         houseGroup.add(hBody);
 
-        // Gabled Roof
-        const hRoof = new THREE.Mesh(new THREE.ConeGeometry(3.8, 2.5, 4), roofMat);
-        hRoof.position.y = 6.2;
+        // Steep Gothic Slate Roof with overhanging eaves
+        const hRoof = new THREE.Mesh(new THREE.ConeGeometry(4.05, 2.75, 4), roofMat);
+        hRoof.position.y = hHeight + 1.32;
         hRoof.rotation.y = Math.PI / 4;
         hRoof.castShadow = true;
         houseGroup.add(hRoof);
 
-        // Wooden beams
-        const beam = new THREE.Mesh(new THREE.BoxGeometry(4.7, 0.3, 0.3), woodTrimMat);
-        beam.position.set(0, 2.5, sideX < 0 ? 2.8 : -2.8);
-        houseGroup.add(beam);
+        // Overhanging dark oak eaves cornice & mid-level Tudor timber jetting beam
+        const eavesBeam = new THREE.Mesh(new THREE.BoxGeometry(4.78, 0.24, 5.88), woodTrimMat);
+        eavesBeam.position.y = hHeight - 0.08;
+        const midTimber = new THREE.Mesh(new THREE.BoxGeometry(4.66, 0.22, 5.76), woodTrimMat);
+        midTimber.position.y = hHeight * 0.52;
+        houseGroup.add(eavesBeam, midTimber);
 
-        // Glowing small window facing the street
-        const win = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.1, 0.1), windowGlowMat);
-        win.position.set(sideX < 0 ? 2.3 : -2.3, 3.2, 0);
-        win.rotation.y = sideX < 0 ? Math.PI / 2 : -Math.PI / 2;
-        houseGroup.add(win);
+        // Vertical corner timber posts facing the street
+        [-2.72, 2.72].forEach(pz => {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, hHeight, 0.24), woodTrimMat);
+          post.position.set(streetFaceX, hHeight * 0.5, pz);
+          houseGroup.add(post);
+        });
+
+        // Stone Chimney Stack with gothic crown
+        const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.72, 2.2, 0.72), chimneyMat);
+        chimney.position.set(-faceSign * 0.9, hHeight + 1.5, (houseIdx % 2 === 0 ? 1 : -1) * 1.15);
+        chimney.castShadow = true;
+        const chimneyCap = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.16, 0.92), chimneyMat);
+        chimneyCap.position.set(chimney.position.x, chimney.position.y + 1.12, chimney.position.z);
+        houseGroup.add(chimney, chimneyCap);
+
+        // Recessed Medieval Oak Door facing the street
+        const doorMesh = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.05, 1.15), doorMat);
+        doorMesh.position.set(streetFaceX, 1.02, -1.05);
+        const doorLintel = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 1.38), woodTrimMat);
+        doorLintel.position.set(streetFaceX + faceSign * 0.04, 2.1, -1.05);
+        houseGroup.add(doorMesh, doorLintel);
+
+        // Twin Warm Leaded Gothic Windows (upper bay + ground bay) with carved oak sills
+        const windowOffsets = [
+          { y: hHeight * 0.74, z: -1.15, w: 0.96, h: 1.08 },
+          { y: hHeight * 0.74, z: 1.25, w: 0.96, h: 1.08 },
+          { y: 1.48, z: 1.25, w: 0.92, h: 0.96 }
+        ];
+        windowOffsets.forEach(wo => {
+          const win = new THREE.Mesh(new THREE.BoxGeometry(0.1, wo.h, wo.w), windowGlowMat);
+          win.position.set(streetFaceX, wo.y, wo.z);
+          const sill = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.12, wo.w + 0.22), woodTrimMat);
+          sill.position.set(streetFaceX + faceSign * 0.05, wo.y - wo.h * 0.52, wo.z);
+          const header = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, wo.w + 0.18), woodTrimMat);
+          header.position.set(streetFaceX + faceSign * 0.04, wo.y + wo.h * 0.52, wo.z);
+          houseGroup.add(win, sill, header);
+        });
 
         this.scene.add(houseGroup);
       });
     }
 
-    // 3. Street Oil Lanterns with flickering point lights
+    // 3. Ornate Victorian Wrought-Iron Street Oil Lanterns with flickering point lights
     [-4.5, 4.5].forEach(lampX => {
       [6, -4, -14].forEach(lampZ => {
         this.createStreetLamp(lampX, lampZ);
@@ -889,75 +989,129 @@ export class Oakhaven3DExperience {
     const lampGroup = new THREE.Group();
     lampGroup.position.set(x, 0, z);
 
-    // Iron post
-    const postMat = new THREE.MeshStandardMaterial({ color: 0x22222b, metalness: 0.7, roughness: 0.4 });
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 3.5, 8), postMat);
-    post.position.y = 1.75;
+    const ironBump = GothicMaterialLibrary3D.getSurfaceTexture('forged_metal', 1, 2);
+    const postMat = new THREE.MeshStandardMaterial({
+      color: 0x22232d,
+      metalness: 0.82,
+      roughness: 0.36,
+      ...(ironBump ? { bumpMap: ironBump, bumpScale: 0.03 } : {})
+    });
+
+    // Fluted stone & cast-iron base plinth
+    const basePlinth = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 0.52, 6), postMat);
+    basePlinth.position.y = 0.26;
+    basePlinth.castShadow = true;
+
+    // Tapered Victorian wrought-iron column + horizontal ladder rest bar
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.12, 3.15, 8), postMat);
+    post.position.y = 1.85;
     post.castShadow = true;
-    lampGroup.add(post);
 
-    // Lantern cage
-    const cage = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.6, 0.4), new THREE.MeshBasicMaterial({ color: 0xffaa33 }));
-    cage.position.y = 3.5;
-    lampGroup.add(cage);
+    const crossbar = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.62, 6), postMat);
+    crossbar.rotation.z = Math.PI / 2;
+    crossbar.position.y = 2.95;
 
-    // Warm flickering light
-    const lampLight = new THREE.PointLight(0xff9922, 2.2, 10);
-    lampLight.position.set(0, 3.5, 0);
+    // Hexagonal Victorian Glass Lantern Housing (translucent warm glass + iron mullions + pointed iron hood)
+    const glassMat = new THREE.MeshStandardMaterial({
+      color: 0xffd27a,
+      emissive: 0xff8c22,
+      emissiveIntensity: 1.35,
+      transparent: true,
+      opacity: 0.72,
+      roughness: 0.25
+    });
+    const cage = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.14, 0.48, 6), glassMat);
+    cage.position.y = 3.62;
+
+    // Bright inner candle/oil flame wick
+    const wickFlame = new THREE.Mesh(
+      new THREE.ConeGeometry(0.065, 0.22, 6),
+      new THREE.MeshBasicMaterial({ color: 0xfff0aa })
+    );
+    wickFlame.position.y = 3.6;
+
+    // Pointed wrought-iron lantern hood, finial spike & 4 corner ribs
+    const hood = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.26, 6), postMat);
+    hood.position.y = 3.98;
+    const finial = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.2, 5), postMat);
+    finial.position.y = 4.18;
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.11, 0.1, 6), postMat);
+    collar.position.y = 3.35;
+
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.48, 0.025), postMat);
+      rib.position.set(Math.cos(a) * 0.18, 3.62, Math.sin(a) * 0.18);
+      lampGroup.add(rib);
+    }
+
+    // Warm flickering point light
+    const lampLight = new THREE.PointLight(0xff9922, 2.35, 11);
+    lampLight.position.set(0, 3.62, 0);
     lampLight.castShadow = true;
     lampLight.shadow.bias = -0.001;
-    lampGroup.add(lampLight);
 
-    this.streetLamps.push({ light: lampLight, mesh: cage, baseIntensity: 2.2 });
+    lampGroup.add(basePlinth, post, crossbar, collar, cage, wickFlame, hood, finial, lampLight);
+    this.streetLamps.push({ light: lampLight, mesh: cage, baseIntensity: 2.35 });
     this.scene.add(lampGroup);
   }
 
   // =========================================================================
-  // SCENERY PROPS (VILLAGE SHRINE, BARRELS, WELL ROOF)
+  // SCENERY PROPS (HD-2D VILLAGE SHRINE, IRON-BANDED BARRELS, SLATE WELL ROOF)
   // =========================================================================
   private createSceneryProps(): void {
-    const woodMat = new THREE.MeshStandardMaterial({ color: 0x3d2716, roughness: 0.85 });
-    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x24202e, roughness: 0.9 });
-    const candleMat = new THREE.MeshStandardMaterial({ color: 0xe8dfc8, roughness: 0.5 });
-    const flameMat = new THREE.MeshBasicMaterial({ color: 0xff8822 });
+    const plankTex = GothicMaterialLibrary3D.getHD2DTexture('hd2d_wood_planks', 1, 1);
+    const woodBump = GothicMaterialLibrary3D.getSurfaceTexture('charred_wood', 1, 1);
+    const stoneTex = GothicMaterialLibrary3D.getHD2DTexture('hd2d_mossy_stone', 1, 1);
+    const stoneBump = GothicMaterialLibrary3D.getSurfaceTexture('gothic_stone', 1, 1);
+    const slateTex = GothicMaterialLibrary3D.getHD2DTexture('hd2d_slate_roof', 2, 1);
 
-    // 1. Village Shrine & Wooden Cross by Father Cedric (x: -4.2, z: 5.5)
+    const woodMat = new THREE.MeshStandardMaterial({
+      color: 0xc9b098,
+      ...(plankTex ? { map: plankTex } : { color: 0x3d2716 }),
+      ...(woodBump ? { bumpMap: woodBump, bumpScale: 0.045 } : {}),
+      roughness: 0.85
+    });
+    const wellRoofMat = new THREE.MeshStandardMaterial({
+      color: 0xd0c8e4,
+      ...(slateTex ? { map: slateTex } : { color: 0x2a223b }),
+      roughness: 0.8
+    });
+    const stoneMat = new THREE.MeshStandardMaterial({
+      color: 0xbcb6c9,
+      ...(stoneTex ? { map: stoneTex } : { color: 0x24202e }),
+      ...(stoneBump ? { bumpMap: stoneBump, bumpScale: 0.055 } : {}),
+      roughness: 0.9
+    });
+    const candleMat = new THREE.MeshStandardMaterial({ color: 0xe8dfc8, roughness: 0.5 });
+    const flameMat = new THREE.MeshBasicMaterial({ color: 0xffaa33 });
+
+    // 1. Village Shrine Stone Dais & Votive Candles under `landmark_cross` (prop_sanctuary_cross.png at -4.2, 5.5)
     const shrineGroup = new THREE.Group();
     shrineGroup.position.set(-4.2, 0, 5.5);
 
-    const shrineBase = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.95, 0.4, 8), stoneMat);
-    shrineBase.position.y = 0.2;
+    const shrineBase = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.98, 0.42, 8), stoneMat);
+    shrineBase.position.y = 0.21;
     shrineBase.castShadow = true;
     shrineBase.receiveShadow = true;
     shrineGroup.add(shrineBase);
 
-    // Tall Cross
-    const crossVert = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.4, 0.18), woodMat);
-    crossVert.position.y = 1.4;
-    crossVert.castShadow = true;
-    shrineGroup.add(crossVert);
-
-    const crossHoriz = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.18, 0.18), woodMat);
-    crossHoriz.position.y = 2.0;
-    crossHoriz.castShadow = true;
-    shrineGroup.add(crossHoriz);
-
-    // Votive Candles with glowing point light
-    [-0.35, 0, 0.35].forEach((cx, idx) => {
+    // Votive Candles with glowing point light (pixel-art Sanctuary Cross stands cleanly atop this dais)
+    [-0.38, 0, 0.38].forEach((cx, idx) => {
       const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.16 + idx * 0.04, 6), candleMat);
-      candle.position.set(cx, 0.48, 0.2);
-      const flame = new THREE.Mesh(new THREE.SphereGeometry(0.035, 4, 4), flameMat);
-      flame.position.set(cx, 0.58 + idx * 0.04, 0.2);
+      candle.position.set(cx, 0.48, 0.32);
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.08, 5), flameMat);
+      flame.position.set(cx, 0.60 + idx * 0.04, 0.32);
       shrineGroup.add(candle, flame);
     });
 
-    const shrineLight = new THREE.PointLight(0xff9922, 1.2, 4);
-    shrineLight.position.set(0, 1.0, 0.3);
+    const shrineLight = new THREE.PointLight(0xff9922, 1.35, 5);
+    shrineLight.position.set(0, 1.0, 0.45);
     shrineGroup.add(shrineLight);
 
     // Leaning ancient stone crosses in foggy ground
-    const grave1 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.85, 0.1), stoneMat);
-    grave1.position.set(-0.9, 0.4, -0.6);
+    const grave1 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.88, 0.12), stoneMat);
+    grave1.position.set(-0.95, 0.42, -0.6);
     grave1.rotation.z = 0.18;
     grave1.castShadow = true;
     shrineGroup.add(grave1);
@@ -1078,7 +1232,7 @@ export class Oakhaven3DExperience {
     const post2 = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.3, 6), woodMat);
     post2.position.set(0.6, 1.15, 0);
 
-    const wellRoof = new THREE.Mesh(new THREE.ConeGeometry(1.05, 0.55, 4), woodMat);
+    const wellRoof = new THREE.Mesh(new THREE.ConeGeometry(1.08, 0.58, 4), wellRoofMat);
     wellRoof.position.y = 2.55;
     wellRoof.rotation.y = Math.PI / 4;
     wellRoof.castShadow = true;
@@ -1097,14 +1251,33 @@ export class Oakhaven3DExperience {
   private createOldOakHillAndVillagers(): void {
     this.oakHillGroup = new THREE.Group();
 
-    const mossStoneMat = new THREE.MeshStandardMaterial({ color: 0x3b4238, roughness: 0.9 });
-    const hillGrassMat = new THREE.MeshStandardMaterial({ color: 0x263829, roughness: 0.92 });
-    const barkMat = new THREE.MeshStandardMaterial({ color: 0x362316, roughness: 0.9 });
+    const mossStoneTex = GothicMaterialLibrary3D.getHD2DTexture('hd2d_mossy_stone', 2, 1);
+    const barkTex = GothicMaterialLibrary3D.getHD2DTexture('hd2d_oak_bark', 2, 2);
+    const foliageTex = GothicMaterialLibrary3D.getHD2DTexture('hd2d_autumn_foliage', 2, 2);
+    const stoneBump = GothicMaterialLibrary3D.getSurfaceTexture('gothic_stone', 2, 1);
+
+    const mossStoneMat = new THREE.MeshStandardMaterial({
+      color: 0xc2ccb8,
+      ...(mossStoneTex ? { map: mossStoneTex } : { color: 0x3b4238 }),
+      ...(stoneBump ? { bumpMap: stoneBump, bumpScale: 0.055 } : {}),
+      roughness: 0.9
+    });
+    const hillGrassMat = new THREE.MeshStandardMaterial({
+      color: 0x456348,
+      ...(foliageTex ? { map: foliageTex } : { color: 0x263829 }),
+      roughness: 0.94
+    });
+    const barkMat = new THREE.MeshStandardMaterial({
+      color: 0xc4aa92,
+      ...(barkTex ? { map: barkTex } : { color: 0x362316 }),
+      roughness: 0.92
+    });
     const canopyMat = new THREE.MeshStandardMaterial({
-      color: 0x5c3e1e,
+      color: 0xd9c2a0,
+      ...(foliageTex ? { map: foliageTex } : { color: 0x5c3e1e }),
       emissive: 0x241508,
-      emissiveIntensity: 0.35,
-      roughness: 0.8
+      emissiveIntensity: 0.28,
+      roughness: 0.85
     });
 
     // 1. Six Mossy Stone Steps ascending from x = 4.7 to x = 8.3 (z = 5.0) + Visible Lit Guide Trail from Atrium!
@@ -2121,63 +2294,96 @@ export class Oakhaven3DExperience {
   }
 
   // =========================================================================
-  // CEMETERY & CRYPTS EXPANSION (NORTH OF OAKHAVEN PYRE)
+  // CEMETERY & CRYPTS EXPANSION (HD-2D WROUGHT-IRON FENCE & MOSSY STONE)
   // =========================================================================
   private createCemeteryAndCrypts(): void {
-    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x3c384a, roughness: 0.9 });
-    const darkIronMat = new THREE.MeshStandardMaterial({ color: 0x262632, metalness: 0.85, roughness: 0.35 });
-    const soulFlameMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff });
+    const mossyTex = GothicMaterialLibrary3D.getHD2DTexture('hd2d_mossy_stone', 1, 2);
+    const stoneBump = GothicMaterialLibrary3D.getSurfaceTexture('gothic_stone', 1, 2);
+    const ironBump = GothicMaterialLibrary3D.getSurfaceTexture('forged_metal', 1, 2);
+    const cemGroundTex = GothicMaterialLibrary3D.getHD2DTexture('hd2d_cobblestone_street', 6, 10);
+
+    const stoneMat = new THREE.MeshStandardMaterial({
+      color: 0xbcb6ca,
+      ...(mossyTex ? { map: mossyTex } : { color: 0x3c384a }),
+      ...(stoneBump ? { bumpMap: stoneBump, bumpScale: 0.06 } : {}),
+      roughness: 0.9
+    });
+    const darkIronMat = new THREE.MeshStandardMaterial({
+      color: 0x22232f,
+      metalness: 0.86,
+      roughness: 0.34,
+      ...(ironBump ? { bumpMap: ironBump, bumpScale: 0.03 } : {})
+    });
+
+    // Helper: Open Gothic Wrought-Iron Picket Fence (replaces opaque black walls!)
+    const buildWroughtIronFence = (width: number, height: number): THREE.Group => {
+      const fence = new THREE.Group();
+      const topRail = new THREE.Mesh(new THREE.BoxGeometry(width, 0.09, 0.09), darkIronMat);
+      topRail.position.y = height - 0.16;
+      const midRail = new THREE.Mesh(new THREE.BoxGeometry(width, 0.07, 0.07), darkIronMat);
+      midRail.position.y = height * 0.45;
+      const lowRail = new THREE.Mesh(new THREE.BoxGeometry(width, 0.1, 0.1), darkIronMat);
+      lowRail.position.y = 0.22;
+      fence.add(topRail, midRail, lowRail);
+
+      const picketCount = Math.max(3, Math.floor(width / 0.36));
+      for (let i = 0; i <= picketCount; i++) {
+        const px = -width * 0.5 + (i / picketCount) * width;
+        const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, height, 6), darkIronMat);
+        bar.position.set(px, height * 0.5, 0);
+        const spear = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.2, 4), darkIronMat);
+        spear.position.set(px, height + 0.09, 0);
+        fence.add(bar, spear);
+      }
+      return fence;
+    };
 
     // 1. Cemetery Ground (Extending from z: -23.5 to z: -48)
     const cemeteryGeo = new THREE.PlaneGeometry(16, 26);
-    const cemeteryMat = new THREE.MeshStandardMaterial({ color: 0x252232, roughness: 0.88 });
+    const cemeteryMat = new THREE.MeshStandardMaterial({
+      color: 0x8b86a3,
+      ...(cemGroundTex ? { map: cemGroundTex } : { color: 0x252232 }),
+      roughness: 0.92
+    });
     const cemeteryGround = new THREE.Mesh(cemeteryGeo, cemeteryMat);
     cemeteryGround.rotation.x = -Math.PI / 2;
     cemeteryGround.position.set(0, 0.01, -36);
     cemeteryGround.receiveShadow = true;
     this.scene.add(cemeteryGround);
 
-    // 2. Iron Cemetery Gate at z: -23.5
-    // Left Stone Pillar
-    const pillarL = new THREE.Mesh(new THREE.BoxGeometry(0.8, 3.8, 0.8), stoneMat);
-    pillarL.position.set(-2.8, 1.9, -23.5);
-    pillarL.castShadow = true;
-    this.scene.add(pillarL);
-
-    // Right Stone Pillar
-    const pillarR = new THREE.Mesh(new THREE.BoxGeometry(0.8, 3.8, 0.8), stoneMat);
-    pillarR.position.set(2.8, 1.9, -23.5);
-    pillarR.castShadow = true;
-    this.scene.add(pillarR);
-
-    // Stone Crosses on top of pillars
+    // 2. Gothic Stone Pillars & Open Wrought-Iron Cemetery Gate at z: -23.5
     [-2.8, 2.8].forEach(px => {
-      const cross = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.9, 0.16), stoneMat);
-      cross.position.set(px, 4.25, -23.5);
-      const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.16, 0.16), stoneMat);
-      crossH.position.set(px, 4.45, -23.5);
-      this.scene.add(cross, crossH);
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.84, 3.8, 0.84), stoneMat);
+      pillar.position.set(px, 1.9, -23.5);
+      pillar.castShadow = true;
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.22, 1.04), stoneMat);
+      cap.position.set(px, 3.86, -23.5);
+      const cross = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.92, 0.16), stoneMat);
+      cross.position.set(px, 4.35, -23.5);
+      const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.16, 0.16), stoneMat);
+      crossH.position.set(px, 4.55, -23.5);
+      this.scene.add(pillar, cap, cross, crossH);
     });
 
-    // Side Fences connecting to village borders
-    const sideFenceL = new THREE.Mesh(new THREE.BoxGeometry(4.5, 2.4, 0.15), darkIronMat);
-    sideFenceL.position.set(-5.4, 1.2, -23.5);
-    const sideFenceR = new THREE.Mesh(new THREE.BoxGeometry(4.5, 2.4, 0.15), darkIronMat);
-    sideFenceR.position.set(5.4, 1.2, -23.5);
+    // Open wrought-iron side railings connecting to village borders
+    const sideFenceL = buildWroughtIronFence(4.5, 2.35);
+    sideFenceL.position.set(-5.4, 0, -23.5);
+    const sideFenceR = buildWroughtIronFence(4.5, 2.35);
+    sideFenceR.position.set(5.4, 0, -23.5);
     this.scene.add(sideFenceL, sideFenceR);
 
-    // Swinging Gate Wings
+    // Swinging Open-Picket Gate Wings
     this.cemeteryGateLeft = new THREE.Group();
     this.cemeteryGateLeft.position.set(-2.4, 0, -23.5);
-    const leftBars = new THREE.Mesh(new THREE.BoxGeometry(2.3, 2.8, 0.1), darkIronMat);
-    leftBars.position.set(1.15, 1.4, 0);
+    const leftBars = buildWroughtIronFence(2.3, 2.75);
+    leftBars.position.set(1.15, 0, 0);
     this.cemeteryGateLeft.add(leftBars);
     this.scene.add(this.cemeteryGateLeft);
 
     this.cemeteryGateRight = new THREE.Group();
     this.cemeteryGateRight.position.set(2.4, 0, -23.5);
-    const rightBars = new THREE.Mesh(new THREE.BoxGeometry(2.3, 2.8, 0.1), darkIronMat);
-    rightBars.position.set(-1.15, 1.4, 0);
+    const rightBars = buildWroughtIronFence(2.3, 2.75);
+    rightBars.position.set(-1.15, 0, 0);
     this.cemeteryGateRight.add(rightBars);
     this.scene.add(this.cemeteryGateRight);
 
@@ -2221,15 +2427,13 @@ export class Oakhaven3DExperience {
       name: 'Sarcófago de Piedra de San Jude'
     });
 
-    // 4. Spectral Soul Torches
+    // 4. Spectral Soul Braziers (stone dais + cyan dynamic light supporting `landmark_brazier_l/r` pixel-art sprites)
     [-2.5, 2.5].forEach(tx => {
-      const torchBase = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 1.2, 6), stoneMat);
-      torchBase.position.set(tx, 0.6, -31);
-      const flame = new THREE.Mesh(new THREE.DodecahedronGeometry(0.14), soulFlameMat);
-      flame.position.set(tx, 1.3, -31);
-      const light = new THREE.PointLight(0x00e5ff, 2.2, 7);
-      light.position.set(tx, 1.4, -31);
-      this.scene.add(torchBase, flame, light);
+      const torchBase = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 0.45, 6), stoneMat);
+      torchBase.position.set(tx, 0.22, -31);
+      const light = new THREE.PointLight(0x00e5ff, 2.4, 8);
+      light.position.set(tx, 1.45, -31);
+      this.scene.add(torchBase, light);
     });
 
     // 5. Crypt Mausoleum Entrance at z: -45
@@ -2334,15 +2538,35 @@ export class Oakhaven3DExperience {
   private createCryptInterior(): void {
     this.cryptInteriorGroup = new THREE.Group();
     // Crypt spans from z: -68 to z: -114 (46 meters long), x: -6.5 to +6.5 (13 meters wide)
-    const cryptStoneMat = new THREE.MeshStandardMaterial({ color: 0x2c2838, roughness: 0.9 });
-    const wallStoneMat = new THREE.MeshStandardMaterial({ color: 0x363246, roughness: 0.88 });
-    const archMat = new THREE.MeshStandardMaterial({ color: 0x443e56, roughness: 0.82 });
+    const cryptFloorTex = GothicMaterialLibrary3D.getHD2DTexture('hd2d_cobblestone_street', 5, 16);
+    const cryptWallTex = GothicMaterialLibrary3D.getHD2DTexture('hd2d_mossy_stone', 12, 2);
+    const cryptArchTex = GothicMaterialLibrary3D.getHD2DTexture('hd2d_mossy_stone', 1, 2);
+    const cryptBump = GothicMaterialLibrary3D.getSurfaceTexture('gothic_stone', 4, 4);
+
+    const cryptStoneMat = new THREE.MeshStandardMaterial({
+      color: 0xa29cb8,
+      ...(cryptFloorTex ? { map: cryptFloorTex } : { color: 0x2c2838 }),
+      ...(cryptBump ? { bumpMap: cryptBump, bumpScale: 0.05 } : {}),
+      roughness: 0.9
+    });
+    const wallStoneMat = new THREE.MeshStandardMaterial({
+      color: 0xb0a9c4,
+      ...(cryptWallTex ? { map: cryptWallTex } : { color: 0x363246 }),
+      ...(cryptBump ? { bumpMap: cryptBump, bumpScale: 0.06 } : {}),
+      roughness: 0.88
+    });
+    const archMat = new THREE.MeshStandardMaterial({
+      color: 0xc2bcd6,
+      ...(cryptArchTex ? { map: cryptArchTex } : { color: 0x443e56 }),
+      roughness: 0.84
+    });
     const darkIronMat = new THREE.MeshStandardMaterial({ color: 0x181820, metalness: 0.85, roughness: 0.35 });
     const bronzeGrateMat = new THREE.MeshStandardMaterial({ color: 0x3d2812, metalness: 0.7, roughness: 0.5 });
     const ironSpikeMat = new THREE.MeshStandardMaterial({ color: 0x2b2b33, metalness: 0.9, roughness: 0.25 });
     const torchWoodMat = new THREE.MeshStandardMaterial({ color: 0x201408, roughness: 0.9 });
-    const torchFlameMat = new THREE.MeshBasicMaterial({ color: 0xff8822 });
-    const cyanFlameMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff });
+    const torchFlameMat = new THREE.MeshBasicMaterial({ color: 0xff7722, transparent: true, opacity: 0.88 });
+    const torchCoreMat = new THREE.MeshBasicMaterial({ color: 0xffee99 });
+    const cyanFlameMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.9 });
 
     // 1. Crypt Flagstone Floor
     const floorGeo = new THREE.PlaneGeometry(13, 46);
@@ -2409,15 +2633,17 @@ export class Oakhaven3DExperience {
 
       this.cryptInteriorGroup.add(pilL, pilR, archBeam);
 
-      // Iron Torch Sconces on Pillars
+      // Iron Torch Sconces on Pillars (dual-layer sculpted flame instead of blocky dodecahedron)
       [-4.1, 4.1].forEach((tx) => {
-        const torchSconce = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.4, 0.25), torchWoodMat);
+        const torchSconce = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.42, 0.24), torchWoodMat);
         torchSconce.position.set(tx, 2.4, az);
-        const flame = new THREE.Mesh(new THREE.DodecahedronGeometry(0.12), torchFlameMat);
-        flame.position.set(tx, 2.65, az);
-        const light = new THREE.PointLight(0xff7722, 1.6, 8);
-        light.position.set(tx, 2.7, az);
-        this.cryptInteriorGroup.add(torchSconce, flame, light);
+        const flameOuter = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.38, 6), torchFlameMat);
+        flameOuter.position.set(tx, 2.75, az);
+        const flameInner = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.22, 6), torchCoreMat);
+        flameInner.position.set(tx, 2.7, az);
+        const light = new THREE.PointLight(0xff7722, 1.7, 8.5);
+        light.position.set(tx, 2.78, az);
+        this.cryptInteriorGroup.add(torchSconce, flameOuter, flameInner, light);
       });
     });
 
@@ -2497,11 +2723,16 @@ export class Oakhaven3DExperience {
     [-2.8, 2.8].forEach(px => {
       const brazer = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.2, 1.2, 8), darkIronMat);
       brazer.position.set(px, 0.6, -106);
-      const brazerFlame = new THREE.Mesh(new THREE.DodecahedronGeometry(0.18), cyanFlameMat);
-      brazerFlame.position.set(px, 1.35, -106);
+      const brazerFlameOuter = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.48, 6), cyanFlameMat);
+      brazerFlameOuter.position.set(px, 1.44, -106);
+      const brazerFlameInner = new THREE.Mesh(
+        new THREE.ConeGeometry(0.08, 0.28, 6),
+        new THREE.MeshBasicMaterial({ color: 0xccffff })
+      );
+      brazerFlameInner.position.set(px, 1.38, -106);
       const brazerLight = new THREE.PointLight(0x00e5ff, 2.5, 9);
       brazerLight.position.set(px, 1.5, -106);
-      altarGroup.add(brazer, brazerFlame, brazerLight);
+      altarGroup.add(brazer, brazerFlameOuter, brazerFlameInner, brazerLight);
     });
     this.cryptInteriorGroup.add(altarGroup);
 
@@ -16158,9 +16389,9 @@ export class Oakhaven3DExperience {
     const landmarkProps = [
       { id: 'landmark_cross', x: -4.2, y: 1.5, z: 5.5, w: 1.6, h: 2.6, url: '/assets/props/prop_sanctuary_cross.png', frames: 4, fps: 6, loop: true },
       { id: 'landmark_altar', x: -2.4, y: 1.0, z: 5.8, w: 1.8, h: 1.35, url: '/assets/props/prop_sanctuary_altar.png', frames: 4, fps: 6, loop: true },
-      { id: 'landmark_great_pyre', x: 0, y: 2.3, z: -22, w: 3.4, h: 3.4, url: '/assets/props/prop_great_pyre.png', frames: 6, fps: 10, loop: true },
-      { id: 'landmark_brazier_l', x: -2.5, y: 1.3, z: -31, w: 1.2, h: 1.8, url: '/assets/props/prop_soul_brazier.png', frames: 4, fps: 8, loop: true },
-      { id: 'landmark_brazier_r', x: 2.5, y: 1.3, z: -31, w: 1.2, h: 1.8, url: '/assets/props/prop_soul_brazier.png', frames: 4, fps: 8, loop: true },
+      { id: 'landmark_great_pyre', x: 0, y: 2.28, z: -22, w: 4.5, h: 4.5, url: '/assets/props/prop_great_pyre.png', frames: 6, fps: 10, loop: true },
+      { id: 'landmark_brazier_l', x: -2.5, y: 1.35, z: -31, w: 1.35, h: 2.0, url: '/assets/props/prop_soul_brazier.png', frames: 4, fps: 8, loop: true },
+      { id: 'landmark_brazier_r', x: 2.5, y: 1.35, z: -31, w: 1.35, h: 2.0, url: '/assets/props/prop_soul_brazier.png', frames: 4, fps: 8, loop: true },
       { id: 'landmark_mausoleum', x: 0, y: 2.6, z: -43.6, w: 3.8, h: 4.8, url: '/assets/props/prop_mausoleum_facade.png', frames: 4, fps: 6, loop: true },
       { id: 'landmark_great_black_willow', x: 0, y: 4.8, z: -150, w: 7.2, h: 8.6, url: '/assets/props/prop_great_black_willow.png', frames: 4, fps: 6, loop: true },
       { id: 'landmark_salt_cage', x: -5.0, y: 4.2, z: -202, w: 2.3, h: 2.75, url: '/assets/props/prop_salt_cage_elowen.png', frames: 4, fps: 6, loop: true },
