@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { CharacterId } from '../../domain/character/CharacterEnums';
 import { WebAudioSoundAdapter } from '../../infrastructure/audio/WebAudioSoundAdapter';
 import { configureHDSceneCamera } from '../ui/CrispTextPipeline';
+import { i18n } from '../../domain/i18n/I18nService';
 
 export interface CinematicSlide {
   title: string;
@@ -308,7 +309,7 @@ export class CinematicScene extends Phaser.Scene {
     }
 
     // Typewriter
-    this.fullText = slide.text;
+    this.fullText = i18n.tr(slide.text);
     this.currentTyped = 0;
     this.bodyText.setText('');
     this.isTyping = true;

@@ -18,11 +18,35 @@ import {
   HD_CANVAS_WIDTH,
   installCrispHDTextPipeline
 } from './presentation/ui/CrispTextPipeline';
+import { i18n } from './domain/i18n/I18nService';
+import { installPhaserI18nBridge, retranslateAllPhaserTexts } from './presentation/ui/I18nPhaserBridge';
 
 installCrispHDTextPipeline(Phaser);
+installPhaserI18nBridge(Phaser);
 
 let phaserGame: Phaser.Game | null = null;
 let three3dExperience: Oakhaven3DExperience | null = null;
+
+/** Applies the active locale (ES / EN) to static HTML chrome: <html lang>, meta description & controls bar. */
+function applyHtmlLocale(): void {
+  if (typeof document === 'undefined') return;
+  document.documentElement.lang = i18n.getLocale();
+  const instructionsEl = document.getElementById('instructions');
+  if (instructionsEl) {
+    instructionsEl.innerHTML = i18n.t('html.instructions_bar');
+  }
+  const metaDesc = document.querySelector('meta[name="description"]');
+  if (metaDesc) {
+    metaDesc.setAttribute('content', i18n.t('html.page_description'));
+  }
+}
+
+i18n.onLocaleChange(() => {
+  applyHtmlLocale();
+  retranslateAllPhaserTexts(phaserGame);
+});
+
+(window as unknown as { litdI18n: typeof i18n }).litdI18n = i18n;
 
 export function launch3DPrototype(): void {
   const container = document.getElementById('game-container');
@@ -206,6 +230,7 @@ const config: Phaser.Types.Core.GameConfig = {
 };
 
 window.addEventListener('DOMContentLoaded', () => {
+  applyHtmlLocale();
   phaserGame = new Phaser.Game(config);
 
   // Check URL hash for direct 3D preview (wait until BootScene finishes creating textures)

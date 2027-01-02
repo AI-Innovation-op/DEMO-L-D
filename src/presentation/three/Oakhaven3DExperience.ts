@@ -16,6 +16,8 @@ import { HeroType } from '../../domain/progression/Skill';
 import { GameSaveManager } from '../../infrastructure/storage/GameSaveManager';
 import { CrossModeSaveBridge } from '../../domain/save/CrossModeSaveBridge';
 import { resolvePublicAssetUrl } from '../../infrastructure/assets/AssetPathResolver';
+import { i18n } from '../../domain/i18n/I18nService';
+import { I18nDomTranslator } from '../ui/I18nDomTranslator';
 import { GamepadInputAdapter3D, GamepadFrameState3D } from '../../infrastructure/input/GamepadInputAdapter3D';
 import { Party } from '../../domain/party/Party';
 import { HeroId, HERO_DEFINITIONS } from '../../domain/party/HeroCombatState';
@@ -628,6 +630,7 @@ export class Oakhaven3DExperience {
 
   // UI Overlays
   private uiOverlay!: HTMLDivElement;
+  private i18nDomTranslator: I18nDomTranslator | null = null;
   private onExitCallback?: () => void;
 
   // Official Visual Pack, GLB 3D Model Pipeline (Camino B) & 3D Illumination System
@@ -7259,9 +7262,14 @@ export class Oakhaven3DExperience {
       const fillEl = this.uiOverlay.querySelector('#p3d-quest-progress-fill') as HTMLDivElement | null;
 
       const capText = `📜 ${objective.romanLabel} · ${objective.title.toUpperCase()}`;
-      if (capEl && capEl.innerText !== capText) capEl.innerText = capText;
-      if (objEl && objEl.innerText !== `🎯 ${objective.objectiveText}`) {
-        objEl.innerText = `🎯 ${objective.objectiveText}`;
+      if (capEl && capEl.dataset.i18nRaw !== capText) {
+        capEl.dataset.i18nRaw = capText;
+        capEl.innerText = capText;
+      }
+      const objText = `🎯 ${objective.objectiveText}`;
+      if (objEl && objEl.dataset.i18nRaw !== objText) {
+        objEl.dataset.i18nRaw = objText;
+        objEl.innerText = objText;
       }
       if (fillEl) {
         fillEl.style.width = `${objective.progressPct}%`;
@@ -7367,6 +7375,7 @@ export class Oakhaven3DExperience {
             <button id="btn-toggle-minimal-hud" title="Modo HUD Inmersivo [Z]" style="background: #181124; color: #c9b8df; border: 1px solid #5a4375; padding: 4px 7px; border-radius: 3px; font-family: monospace; font-size: 10.5px; cursor: pointer;">
               👁️
             </button>
+            <button id="btn-toggle-lang" title="Cambiar idioma / Switch language (Español ↔ English)" style="background: #14243a; color: #9fd8ff; border: 1px solid #3f7fbf; padding: 4px 8px; border-radius: 3px; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: bold; cursor: pointer;">🌐 ES</button>
             <button id="btn-return-2d" title="Volver al Menú Principal 2D" style="background: #2a1440; color: #ffd700; border: 1px solid #b8860b; padding: 4px 8px; border-radius: 3px; font-family: 'Cinzel', serif; font-size: 10.5px; font-weight: bold; cursor: pointer;">
               ⮌ 2D
             </button>
@@ -7955,6 +7964,8 @@ export class Oakhaven3DExperience {
             <button id="p3d-pause-new-campaign" style="background: #2f200e; color: #ffd7aa; border: 1px solid #d49a37; border-radius: 4px; padding: 5px 6px; font-family: monospace; font-size: 7px; font-weight: bold; cursor: pointer;">🔄 NUEVA CAMPAÑA</button>
             <button id="p3d-pause-exit-2d" style="background: #331426; color: #ff99bb; border: 1px solid #aa3366; border-radius: 4px; padding: 5px 6px; font-family: monospace; font-size: 7px; font-weight: bold; cursor: pointer;">⮌ MENÚ PRINCIPAL 2D</button>
           </div>
+          <button id="p3d-pause-lang" style="width: 100%; margin-top: 6px; background: #14243a; color: #9fd8ff; border: 1px solid #3f7fbf; border-radius: 4px; padding: 5px 6px; font-family: monospace; font-size: 7.4px; font-weight: bold; cursor: pointer;">🌐 IDIOMA: ESPAÑOL [CAMBIAR A ENGLISH]</button>
+
         </div>
 
         <!-- Pane 2: Canonical Chronicle & 10 Achievements -->
@@ -7974,6 +7985,18 @@ export class Oakhaven3DExperience {
     });
 
     this.container.appendChild(this.uiOverlay);
+
+    // Live JSON i18n (ES ↔ EN) for every HUD, modal, dialogue, objective & floating text of the 3D overlay
+    this.i18nDomTranslator?.dispose();
+    this.i18nDomTranslator = new I18nDomTranslator(this.uiOverlay);
+    this.i18nDomTranslator.start();
+    const toggleLocale = (ev: Event) => {
+      ev.stopPropagation();
+      i18n.toggleLocale();
+      this.audio.playSfx('menu_select');
+    };
+    this.uiOverlay.querySelector('#btn-toggle-lang')?.addEventListener('click', toggleLocale);
+    this.uiOverlay.querySelector('#p3d-pause-lang')?.addEventListener('click', toggleLocale);
 
     // Button interactions
     const btnPlay2dDirect = this.uiOverlay.querySelector('#btn-play-2d-direct') as HTMLButtonElement | null;
@@ -13409,7 +13432,8 @@ export class Oakhaven3DExperience {
       if (nameEl) nameEl.innerText = sectorLabel;
     }
     const guideEl = this.uiOverlay?.querySelector('#p3d-shalem-guide') as HTMLDivElement | null;
-    if (guideEl && guideEl.innerText !== guideLabel) {
+    if (guideEl && guideEl.dataset.i18nRaw !== guideLabel) {
+      guideEl.dataset.i18nRaw = guideLabel;
       guideEl.innerText = guideLabel;
     }
 
@@ -16731,6 +16755,8 @@ export class Oakhaven3DExperience {
     }
 
     this.cameraOcclusionResolver.dispose();
+    this.i18nDomTranslator?.dispose();
+    this.i18nDomTranslator = null;
     this.visualDesigns.dispose();
     this.combatVfx?.dispose();
     this.audio.stopBgm(true);

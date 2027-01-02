@@ -5,6 +5,7 @@ import { ProphecyRepository } from '../../domain/mission/Mission';
 import { WebAudioSoundAdapter } from '../../infrastructure/audio/WebAudioSoundAdapter';
 import { resolveWeaponIconKey2D } from '../assets/VisualPackCatalog';
 import { configureHDSceneCamera } from '../ui/CrispTextPipeline';
+import { i18n } from '../../domain/i18n/I18nService';
 
 export class MenuModalScene extends Phaser.Scene {
   private player!: Character;
@@ -72,6 +73,22 @@ export class MenuModalScene extends Phaser.Scene {
       color: '#e0c8ff'
     }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
     closeBtn.on('pointerdown', () => this.closeMenu());
+
+    // 🌐 ES | EN language switcher (top-left of the Codex header)
+    const langBtn = this.add.text(-260, -135, '🌐 ES | EN', {
+      fontFamily: 'monospace',
+      fontSize: '9px',
+      color: '#9fd8ff',
+      backgroundColor: '#14243a',
+      padding: { x: 5, y: 2 }
+    }).setOrigin(0, 0.5).setInteractive({ useHandCursor: true });
+    langBtn.on('pointerover', () => langBtn.setColor('#ffd700'));
+    langBtn.on('pointerout', () => langBtn.setColor('#9fd8ff'));
+    langBtn.on('pointerdown', () => {
+      this.audio.playSfx('menu_select');
+      i18n.toggleLocale();
+      this.renderContent();
+    });
 
     // Tabs Navigation Bar
     const tabs = [
@@ -160,7 +177,7 @@ export class MenuModalScene extends Phaser.Scene {
     });
     btnResumeBg.on('pointerdown', () => this.closeMenu());
 
-    this.modalContainer.add([frameBg, innerBorder, titleText, closeBtn, btnMenuBg, btnMenuText, btnResumeBg, btnResumeText]);
+    this.modalContainer.add([frameBg, innerBorder, titleText, closeBtn, langBtn, btnMenuBg, btnMenuText, btnResumeBg, btnResumeText]);
     this.tabButtons.forEach(btn => this.modalContainer.add([btn.bg, btn.text]));
     this.modalContainer.add(this.contentContainer);
 

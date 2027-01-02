@@ -33,6 +33,8 @@
   Sincroniza automáticamente actos desbloqueados, nivel, experiencia, armas, reliquias, fragmentos de profecía, epílogo completado y ajustes de audio entre los modos 2D y 3D, con exportación e importación de copias de seguridad en `.json`.
 * **Soporte Completo de Teclado y Mando USB / Bluetooth (Gamepad API):**
   Compatible con mandos Xbox, PlayStation y USB estándar tanto en 2D como en 3D, con detección en caliente, vibración/haptics contextuales y HUD adaptativo.
+* **Internacionalización Bilingüe Completa (`Español` / `English`) Basada en JSON:**
+  Catálogo centralizado en [src/domain/i18n/translations.json](file:///d:/Edged/src/domain/i18n/translations.json) (espejado en [public/assets/i18n/translations.json](file:///d:/Edged/public/assets/i18n/translations.json)) con cambio de idioma en tiempo real (`🌐 ES | EN`) en portada, códice de pausa 2D, HUD 3D y menú de pausa 3D, además de parámetro directo `?lang=en` / `?lang=es`.
 
 ---
 

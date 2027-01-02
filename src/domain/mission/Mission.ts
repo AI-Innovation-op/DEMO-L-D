@@ -1,3 +1,5 @@
+import { i18n } from '../i18n/I18nService';
+
 export type MissionId =
   | 'reliquias_sauce'
   | 'fe_padre_cedric'
@@ -95,14 +97,7 @@ export class ProphecyRepository {
   }
 
   public getFullOriginalText(): string {
-    return [
-      '«Cuando los pastores vistan piel de lobo y alimenten las hogueras con la fe de los inocentes,',
-      'de las cenizas del Abismo brotará una semilla de dos sangres.',
-      'Temed a los que rezan bajo el sol, pues su virtud es la máscara del vacío;',
-      'mas buscad al hijo de la sombra, aquel cuya alma no fue forjada por su estirpe, sino por su elección.',
-      'Pues cuando el trono de oro se pudra y el cielo llore ceniza,',
-      'solo la Oscuridad que elija amar será la única Luz en las Tinieblas.»'
-    ].join('\n');
+    return i18n.t('domain.prophecy.full_text');
   }
 
   public getFragmentCount(): number {

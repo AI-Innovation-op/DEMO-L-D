@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { CharacterId } from '../../domain/character/CharacterEnums';
 import { WebAudioSoundAdapter } from '../../infrastructure/audio/WebAudioSoundAdapter';
 import { configureHDSceneCamera, drawGothicOrnamentFrame } from '../ui/CrispTextPipeline';
+import { i18n } from '../../domain/i18n/I18nService';
 
 interface IntroSlideSpec {
   title: string;
@@ -281,8 +282,8 @@ export class StoryIntroScene extends Phaser.Scene {
       this.relicIconImg.setTexture(slide.relicIconKey).setDisplaySize(20, 20);
     }
 
-    this.slideIndicator.setText(`${index + 1} / ${this.slides.length}  ·  ${slide.title}`);
-    this.fullTextToType = slide.text;
+    this.slideIndicator.setText(`${index + 1} / ${this.slides.length}  ·  ${i18n.tr(slide.title)}`);
+    this.fullTextToType = i18n.tr(slide.text);
     this.currentTypedLength = 0;
     this.dialogText.setText('');
     this.isTyping = true;

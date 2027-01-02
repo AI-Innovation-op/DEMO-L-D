@@ -4,6 +4,7 @@ import { WebAudioSoundAdapter } from '../../infrastructure/audio/WebAudioSoundAd
 import { SessionStateStore } from '../../domain/save/SessionStateStore';
 import { CrossModeSaveBridge } from '../../domain/save/CrossModeSaveBridge';
 import { configureHDSceneCamera } from '../ui/CrispTextPipeline';
+import { i18n } from '../../domain/i18n/I18nService';
 
 export class TitleScene extends Phaser.Scene {
   private selectedCharacter: CharacterId = 'thomas';
@@ -66,6 +67,7 @@ export class TitleScene extends Phaser.Scene {
     // 1.5 Original Soundtrack Auto-Play & Now-Playing Pill ("Epic Walk on the Albion" — Kevin)
     this.audio.playBgm('bgm_oakhaven_dawn');
     this.createNowPlayingPill();
+    this.createLanguagePill();
 
     // 2. Initial Start Prompt Button (Visible until player clicks or presses Enter/Space)
     this.startPromptContainer = this.add.container(495, 275).setDepth(15);
@@ -569,6 +571,35 @@ export class TitleScene extends Phaser.Scene {
     return card;
   }
 
+  /** Top-right 🌐 ES | EN language switcher backed by src/domain/i18n/translations.json. */
+  private createLanguagePill(): void {
+    const pillBg = this.add.rectangle(552, 16, 160, 19, 0x0b0716, 0.94)
+      .setStrokeStyle(1.1, 0x3f7fbf)
+      .setDepth(30)
+      .setInteractive({ useHandCursor: true });
+
+    const pillText = this.add.text(552, 16, '🌐 IDIOMA: ESPAÑOL [EN]', {
+      fontFamily: 'monospace',
+      fontSize: '7.5px',
+      color: '#9fd8ff',
+      fontStyle: 'bold'
+    }).setOrigin(0.5).setDepth(31);
+
+    pillBg.on('pointerover', () => {
+      pillBg.setFillStyle(0x16304d, 0.98).setStrokeStyle(1.4, 0xffd700);
+      pillText.setColor('#ffffff');
+    });
+    pillBg.on('pointerout', () => {
+      pillBg.setFillStyle(0x0b0716, 0.94).setStrokeStyle(1.1, 0x3f7fbf);
+      pillText.setColor('#9fd8ff');
+    });
+    pillBg.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      p.event.stopPropagation();
+      this.audio.playSfx('menu_select');
+      i18n.toggleLocale();
+    });
+  }
+
   private createNowPlayingPill(): void {
     const info = this.audio.getNowPlayingInfo();
     const isMuted = this.audio.getIsMuted();
@@ -644,13 +675,13 @@ export class TitleScene extends Phaser.Scene {
 
     // Audio Mute Toggle
     const isMuted = this.audio.getIsMuted();
-    const audioBtn = this.add.rectangle(-98, -97, 188, 22, 0x181126, 0.95)
+    const audioBtn = this.add.rectangle(-138, -97, 128, 22, 0x181126, 0.95)
       .setStrokeStyle(1.3, 0x6e4b8a)
       .setInteractive({ useHandCursor: true });
 
-    const audioTxt = this.add.text(-98, -97, isMuted ? 'SONIDO: [ 🔇 SILENCIADO ]' : 'SONIDO: [ 🔊 ACTIVADO ]', {
+    const audioTxt = this.add.text(-138, -97, isMuted ? 'SONIDO: [ 🔇 SILENCIADO ]' : 'SONIDO: [ 🔊 ACTIVADO ]', {
       fontFamily: 'monospace',
-      fontSize: '8.2px',
+      fontSize: '7.2px',
       color: isMuted ? '#ff7777' : '#aaffaa',
       fontStyle: 'bold'
     }).setOrigin(0.5);
@@ -662,14 +693,30 @@ export class TitleScene extends Phaser.Scene {
       audioTxt.setColor(muted ? '#ff7777' : '#aaffaa');
     });
 
+    // Language Toggle (Español ↔ English)
+    const langOptBtn = this.add.rectangle(0, -97, 134, 22, 0x14243a, 0.96)
+      .setStrokeStyle(1.3, 0x3f7fbf)
+      .setInteractive({ useHandCursor: true });
+    const langOptTxt = this.add.text(0, -97, '🌐 IDIOMA: ESPAÑOL [EN]', {
+      fontFamily: 'monospace',
+      fontSize: '7.2px',
+      color: '#9fd8ff',
+      fontStyle: 'bold'
+    }).setOrigin(0.5);
+    langOptBtn.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      p.event.stopPropagation();
+      this.audio.playSfx('menu_select');
+      i18n.toggleLocale();
+    });
+
     // Fullscreen Toggle
-    const fsBtn = this.add.rectangle(98, -97, 188, 22, 0x181126, 0.95)
+    const fsBtn = this.add.rectangle(138, -97, 128, 22, 0x181126, 0.95)
       .setStrokeStyle(1.3, 0x6e4b8a)
       .setInteractive({ useHandCursor: true });
 
-    const fsTxt = this.add.text(98, -97, 'PANTALLA COMPLETA [ALTERNAR]', {
+    const fsTxt = this.add.text(138, -97, 'PANTALLA COMPLETA [ALTERNAR]', {
       fontFamily: 'monospace',
-      fontSize: '7.8px',
+      fontSize: '7px',
       color: '#ffd700',
       fontStyle: 'bold'
     }).setOrigin(0.5);
@@ -683,7 +730,7 @@ export class TitleScene extends Phaser.Scene {
       }
     });
 
-    this.activeModalContainer.add([audioBtn, audioTxt, fsBtn, fsTxt]);
+    this.activeModalContainer.add([audioBtn, audioTxt, langOptBtn, langOptTxt, fsBtn, fsTxt]);
 
     // 4 Independent Mixer Channels: Master / Música (OST) / Efectos (SFX) / Ambiente
     const channels: Array<{

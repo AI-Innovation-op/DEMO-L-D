@@ -16,6 +16,7 @@ import {
   drawGothicOrnamentFrame,
   sanitizeGothicText
 } from '../ui/CrispTextPipeline';
+import { getPhaserTextSource } from '../ui/I18nPhaserBridge';
 
 export class HUDScene extends Phaser.Scene {
   private heroPortraitImg!: Phaser.GameObjects.Image;
@@ -487,7 +488,7 @@ export class HUDScene extends Phaser.Scene {
     // Bottom Sector Compass Strip (clean Gothic typography, zero blurry OS emojis)
     if (sectorCompassLabel && this.sectorCompassText) {
       const cleanedCompass = sanitizeGothicText(sectorCompassLabel);
-      if (this.sectorCompassText.text !== cleanedCompass) {
+      if (getPhaserTextSource(this.sectorCompassText) !== cleanedCompass) {
         this.sectorCompassText.setText(cleanedCompass);
       }
     }

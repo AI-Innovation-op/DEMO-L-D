@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { Character } from '../../domain/character/Character';
 import { WebAudioSoundAdapter } from '../../infrastructure/audio/WebAudioSoundAdapter';
 import { configureHDSceneCamera, drawGothicOrnamentFrame } from '../ui/CrispTextPipeline';
+import { i18n } from '../../domain/i18n/I18nService';
 
 export interface DialogueBeat {
   speaker: 'Thomas' | 'Khaterine' | 'Shalem' | 'Elowen' | string;
@@ -583,7 +584,7 @@ export class CharacterDialogueScene extends Phaser.Scene {
     this.dialogueBodyText.setAlpha(1.0).setColor('#f7f0ff');
 
     // Typewriter effect
-    this.fullText = beat.text;
+    this.fullText = i18n.tr(beat.text);
     this.currentTyped = 0;
     this.dialogueBodyText.setText('');
     this.isTyping = true;

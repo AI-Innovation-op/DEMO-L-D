@@ -2,6 +2,7 @@ import { CharacterId } from '../character/CharacterEnums';
 import { ArrowType2D } from '../combat/Combat2DFluidity';
 import { SAVE_KEY_V1, SessionStateStore } from './SessionStateStore';
 import { GameSaveManager } from '../../infrastructure/storage/GameSaveManager';
+import { i18n, SupportedLocale } from '../i18n/I18nService';
 
 export const CROSS_MODE_SYNC_KEY = 'litd_cross_mode_sync_v1';
 export const LIGHTWEIGHT_CHECKPOINT_KEY = 'litd_checkpoint';
@@ -21,6 +22,7 @@ export interface UnifiedBackupBundle {
   readonly format: 'litd_unified_backup_v1';
   readonly appVersion: string;
   readonly exportedAt: string;
+  readonly locale?: SupportedLocale;
   readonly crossMode: CrossModeProgressSnapshot | null;
   readonly checkpoint: { characterId: string; scenarioIndex: number; timestamp: number } | null;
   readonly save2D: unknown | null;
@@ -237,6 +239,7 @@ export class CrossModeSaveBridge {
       format: 'litd_unified_backup_v1',
       appVersion: '1.0.0',
       exportedAt: new Date().toISOString(),
+      locale: i18n.getLocale(),
       crossMode: this.readSnapshot(),
       checkpoint: parseSafe(LIGHTWEIGHT_CHECKPOINT_KEY) as UnifiedBackupBundle['checkpoint'],
       save2D: parseSafe(SAVE_KEY_V1),
@@ -257,6 +260,10 @@ export class CrossModeSaveBridge {
       }
 
       if (parsed.format !== 'litd_unified_backup_v1') return false;
+
+      if (parsed.locale === 'en' || parsed.locale === 'es') {
+        i18n.setLocale(parsed.locale);
+      }
 
       const storage = getSafeStorage();
       if (parsed.crossMode) {
